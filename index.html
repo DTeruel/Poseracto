@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="logo"><span></span><i></i><b></b></div><div>Poser<span>acto</span><small>ESTUDIO 3D</small></div></div>
+  <div class="history"><button class="ico" id="undo" aria-label="Deshacer" title="Deshacer (Ctrl+Z)">↶</button><button class="ico" id="redo" aria-label="Rehacer" title="Rehacer">↷</button></div>
+  <div class="project-name"><span class="saved-dot"></span><span id="currentName">Adulto atlético</span><span class="muted mini"> · Local</span></div>
+  <div class="top-actions"><button id="transferBtn" class="button secondary"><span class="wide">Importar /</span> biblioteca</button><button id="freezeBtn" class="button secondary" title="Vista limpia a pantalla completa"><span class="lock-icon">⛶</span> Congelar</button><button id="exportBtn" class="button accent">Exportar <span class="wide">PNG</span></button></div>
+</header>
+<main id="workspace">
+  <aside class="library panel" id="libraryPanel">
+    <div class="panel-top"><div><p class="eyebrow">BIBLIOTECA</p><h2>Tus referencias</h2></div><button class="ico tablet-close" id="closeLibrary" aria-label="Plegar biblioteca">‹</button></div>
+    <div class="tabs"><button class="active" data-library="rigs">Esqueletos</button><button data-library="poses">Poses</button></div>
+    <div class="lib-toolbar"><div class="searchwrap"><span>⌕</span><input id="librarySearch" placeholder="Buscar…" aria-label="Buscar referencias"></div><button id="newItem" class="square accent" title="Crear nuevo" aria-label="Crear nuevo">+</button></div>
+    <div id="libraryList" class="library-list"></div>
+    <div class="library-bottom"><button id="saveItem" class="button accent full">Guardar esqueleto actual</button><button id="transferBottom" class="button secondary full">Importar / exportar biblioteca</button><p class="mini muted">Guardado en este dispositivo</p></div>
+  </aside>
+  <section class="stage" id="stage">
+    <div class="viewport" id="viewport"><canvas id="scene" aria-label="Visor tridimensional de pose"></canvas><div id="fallback" hidden>Tu navegador necesita WebGL para mostrar el modelo 3D.</div></div>
+    <div class="stage-top">
+      <div class="mode-switch"><button id="showLibrary" class="ico mobile-only" aria-label="Abrir biblioteca">▤</button><button class="mode active" data-mode="pose">Posar</button><button class="mode" data-mode="rig">Esqueleto</button></div>
+      <div class="mode-switch appearance"><button data-style="smooth" class="active">Liso</button><button data-style="muscle">Músculos</button><button data-style="skeleton">Huesos</button></div>
+    </div>
+    <div class="stage-tools">
+      <button id="selectTool" class="tool active" title="Posar / seleccionar"><b>⌖</b><span>Posar</span></button>
+      <button id="orbitTool" class="tool" title="Orbitar cámara"><b>⟳</b><span>Orbitar</span></button>
+      <button id="panTool" class="tool" title="Mover cámara"><b>✥</b><span>Mover</span></button>
+      <button id="resetCamera" class="tool" title="Centrar cámara"><b>⛶</b><span>Centrar</span></button>
+      <button id="toggleGrid" class="tool active" title="Mostrar suelo"><b>▦</b><span>Suelo</span></button>
+    </div>
+    <div class="view-controls"><canvas id="nav3" aria-label="Orientación 3D"></canvas><select id="projection" hidden><option value="persp">Perspectiva</option><option value="ortho">Ortográfica</option></select><button id="proj"></button><button id="showInspector" class="ico mobile-only" aria-label="Abrir propiedades">☷</button></div>
+    <div id="selectedTag" class="selected-tag"><span class="tag-dot"></span><span>Sin selección</span></div>
+    <div class="stage-bottom"><div class="stage-status"><span>⌖</span> <span id="hint">Toca un hueso para seleccionarlo · Arrastra el fondo para orbitar</span></div><div class="zoom"><button id="zoomOut" aria-label="Alejar">−</button><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="Acercar">+</button></div></div>
+    <button id="unlock" class="unlock" aria-label="Mantén pulsado para desbloquear"><span class="unlock-fill"></span><span>⌑ Mantén pulsado para desbloquear</span></button>
+  </section>
+  <aside class="inspector panel" id="inspectorPanel">
+    <div class="panel-top"><div><p class="eyebrow">EDITOR</p><h2>Propiedades</h2></div><button class="ico tablet-close" id="closeInspector" aria-label="Plegar propiedades">›</button></div>
+    <div class="inspector-scroll">
+      <section class="section"><div class="section-head"><h3>Figura</h3><span id="boneCount" class="mini muted"></span></div><div class="range" id="bodyControls"></div></section>
+      <section class="section"><div class="section-head"><h3>Huesos</h3><button id="addBone" class="small accent">+ Añadir</button></div><div class="bone-tree" id="boneTree"></div></section>
+      <section class="section" id="boneSection"><div class="section-head"><h3 id="boneTitle">Transformación</h3><button id="resetBone" class="text-btn">Restaurar</button></div><div id="boneControls"></div></section>
+      <section class="section background-section"><div class="section-head"><h3>Fondo</h3><input type="color" id="bgPicker" value="#262c34" aria-label="Color de fondo"></div><div class="swatches"><button style="--sw:#262c34" data-color="#262c34" class="active" aria-label="Gris oscuro"></button><button style="--sw:#5c6670" data-color="#5c6670" aria-label="Gris"></button><button style="--sw:#d8d5cb" data-color="#d8d5cb" aria-label="Crema"></button><button style="--sw:#ffffff" data-color="#ffffff" aria-label="Blanco"></button><button style="--sw:#15211f" data-color="#15211f" aria-label="Verde oscuro"></button><button style="--sw:#31445e" data-color="#31445e" aria-label="Azul"></button><button style="--sw:#351f2a" data-color="#351f2a" aria-label="Burdeos"></button></div><label class="switch-row"><input type="checkbox" id="ground"> <span>Plano de suelo</span></label></section>
+    </div>
+    <div class="inspector-bottom"><button id="resetPose" class="button secondary full">Restablecer pose neutra</button></div>
+  </aside>
+</main>
+<div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
+<div class="toast" id="toast" role="status"></div>
+<dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
+<script src="engine.js"></script><script src="app.js"></script>
+<script src="gizmo.js"></script></body></html>
