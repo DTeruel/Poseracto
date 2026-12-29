@@ -12,7 +12,7 @@ bar.setAttribute("role","group");bar.setAttribute("aria-label","Herramientas de 
 let flags=0,lastMode=null
 function readFlags(mode){try{let raw=localStorage.getItem("poseracto-gizmo-"+mode)??localStorage.getItem("poseracto-gizmo"),v=raw===null?0:Number(raw);if(Number.isInteger(v)&&v>=0&&v<=7)return mode==="rig"?v:v&3}catch{}return 0}
 function canMove(){
- const b=currentBone();return !!b&&(state.mode==="rig"||b.parent===null||state.ik&&!!ikChainBones(state.rig,b.id))
+ return !!currentBone()
 }
 function effectiveFlags(){return state.mode==="rig"?flags:flags&(canMove()?3:2)}
 function syncButtons(){
@@ -20,9 +20,9 @@ function syncButtons(){
  [...bar.querySelectorAll("[data-mask]")].forEach(el=>{
   const m=Number(el.dataset.mask),active=m?!!(effective&m):effective===0;
   el.hidden=pose&&m===4;el.disabled=pose&&m===1&&!canMove();el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));
-  if(m===1)el.title=pose?"Mover pelvis o manos/pies con IK":"Mover hueso";
+  if(m===1)el.title=pose?"Mover articulación sin cambiar las proporciones":"Mover hueso";
  })
- const ikButton=$("#ikToggle");if(ikButton){ikButton.hidden=!pose;ikButton.classList.toggle("active",state.ik);ikButton.setAttribute("aria-pressed",String(state.ik));ikButton.title=state.ik?"IK activada: los pies quedan fijos al mover la pelvis":"IK desactivada: mueve la figura sin flexión automática"}
+ const ikButton=$("#ikToggle");if(ikButton){ikButton.classList.toggle("active",state.ik);ikButton.setAttribute("aria-pressed",String(state.ik));ikButton.title=state.ik?"IK activada · articulaciones automáticas en Posar":"IK desactivada · movimiento sin flexión automática";}
 }
 function refresh(){
  if(lastMode!==state.mode){lastMode=state.mode;flags=readFlags(lastMode)}
@@ -39,8 +39,8 @@ $("#selectTool").dataset.mask=0;$("#selectTool").onclick=()=>choose(0)
  let b=document.createElement("button");b.className="tool";b.dataset.mask=1<<i;b.title=label;b.setAttribute("aria-label",label);b.innerHTML="<b aria-hidden='true'>"+["✥","⟳","⤢"][i]+"</b><span>"+label+"</span>"
  b.onclick=()=>choose(1<<i);bar.append(b)
 })
-const ikButton=document.createElement("button");ikButton.id="ikToggle";ikButton.className="tool ik-toggle";ikButton.setAttribute("aria-label","Cinemática inversa (IK)");ikButton.innerHTML="<b aria-hidden='true'>⌁</b><span>IK</span>";
-ikButton.onclick=()=>{if(state.mode!=="pose")return;state.ik=!state.ik;refresh();updateTag();persist();notify(state.ik?"IK activada · pies y manos con flexión automática":"IK desactivada · movimiento libre")};bar.append(ikButton);
+const ikButton=$("#ikToggle");
+ikButton.onclick=()=>{if(state.frozen)return;state.ik=!state.ik;refresh();updateTag();persist();notify(state.mode==="rig"?(state.ik?"IK activada para Posar":"IK desactivada para Posar"):(state.ik?"IK activada · flexión automática":"IK desactivada · movimiento libre"))};
 refresh()
 window.drawWidgets=()=>{
 if(state.frozen)return
@@ -111,5 +111,5 @@ else if(type==="move"){let u=M.apply(parent,axes[i]);u[0]*=state.rig.width;let l
 else ["width","length","depth"].forEach((key,j)=>{if(type==="uniform"||i===j)b[key]=clamp(orig[key]*Math.exp(t*.009),j===1?.06:.02,j===1?3.8:1.5)})
 $("#selectedTag").lastElementChild.textContent=b.name+" · "+({rotate:"Girar",move:"Mover",scale:"Escalar",uniform:"Escala uniforme"})[type]+(type==="uniform"?"":" "+"XYZ"[i]);changed()
 }}
-const old=updateTag;updateTag=()=>{old();if(state.tool==="select")$("#hint").textContent=state.mode==="rig"?"Flechas para mover · Aros para girar · Cuadrados para escalar":"Mover pelvis y extremidades · IK "+(state.ik?"activada":"desactivada")+" · Aros para rotar";requestRender()};updateTag()
+const old=updateTag;updateTag=()=>{old();if(state.tool==="select")$("#hint").textContent=state.mode==="rig"?"Flechas para mover · Aros para girar · Cuadrados para escalar":"Mover articulaciones · IK "+(state.ik?"activada":"desactivada")+" · Aros para rotar";requestRender()};updateTag()
 })()

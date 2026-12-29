@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=31"><script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=32"><script>
 /* Stable entry URL: compare the deployed HTML release without using the
    browser cache. The stylesheet's v= is the release identifier; bump it
    together with the script URLs on every release. */
@@ -72,6 +72,13 @@
  check(true);
 })()
 </script><style>
+.history #ikToggle{width:44px;height:44px;display:grid;place-items:center;color:#cad3dc;border-radius:8px;padding:0;font-size:14px;font-weight:800;letter-spacing:-.03em;flex:none}
+.history #ikToggle.active{color:var(--accent);background:#35413b}
+.history #ikToggle:not(.active):hover{background:#ffffff12}
+@media(max-width:620px){.history #ikToggle{width:36px}}
+@media(max-width:400px){.topbar .history .ico{min-width:28px}.history #ikToggle,.history [data-style],.history #toggleGrid{width:32px!important}.history .split{margin:0 2px!important}.topbar #freezeBtn{width:40px;padding:0;justify-content:center}.topbar #freezeBtn .lock-icon{display:inline!important;font-size:19px}.topbar #freezeBtn .freeze-label{display:none}.topbar .top-actions{gap:3px}}
+@media(max-width:350px){.history #ikToggle,.history [data-style],.history #toggleGrid{width:29px!important}.topbar #exportBtn{padding-inline:6px}.history .split{margin:0 1px!important}}
+
 .history{align-items:center}.split{width:1px;height:24px;margin:0 6px;background:#414b57}
 #toggleGrid,#resetCamera{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;color:#cad3dc;padding:0}
 #toggleGrid.active{background:#35413b;color:var(--accent)}
@@ -170,9 +177,9 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 <body>
 <header class="topbar">
   <div class="brand"><div class="logo"><span></span><i></i><b></b></div><div>Poser<span>acto</span><small>ESTUDIO 3D</small></div></div>
-  <div class="history"><button class="ico" id="undo" aria-label="Deshacer" title="Deshacer (Ctrl+Z)">↶</button><button class="ico" id="redo" aria-label="Rehacer" title="Rehacer">↷</button><i class="split" aria-hidden="true"></i><button id="toggleGrid" class="active" title="Cuadrícula" aria-label="Cuadrícula"><svg viewBox="0 0 24 24"><path d="M6 5h12l4 14H2zM10 5 9 19m5-14 1 14M5 9h14M4 14h16"/></svg></button><i class="split" aria-hidden="true"></i><button data-style="smooth" class="active" aria-label="Liso" title="Liso"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4" r="3"/><path d="M8 8Q12 7 16 8L20 15Q20 17 18 16L15 12 16 22H13L12 16 11 22H8L9 12 6 16Q4 17 4 15Z"/></svg></button><button data-style="skeleton" aria-label="Huesos" title="Huesos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 14l6-6a3 3 0 1 1 5-3 3 3 0 1 1-3 5l-6 6a3 3 0 1 1-5 3 3 3 0 1 1 3-5Z"/></svg></button></div>
+  <div class="history"><button class="ico" id="undo" aria-label="Deshacer" title="Deshacer (Ctrl+Z)">↶</button><button class="ico" id="redo" aria-label="Rehacer" title="Rehacer">↷</button><i class="split" aria-hidden="true"></i><button id="toggleGrid" class="active" title="Cuadrícula" aria-label="Cuadrícula"><svg viewBox="0 0 24 24"><path d="M6 5h12l4 14H2zM10 5 9 19m5-14 1 14M5 9h14M4 14h16"/></svg></button><i class="split" aria-hidden="true"></i><button data-style="smooth" class="active" aria-label="Liso" title="Liso"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4" r="3"/><path d="M8 8Q12 7 16 8L20 15Q20 17 18 16L15 12 16 22H13L12 16 11 22H8L9 12 6 16Q4 17 4 15Z"/></svg></button><button data-style="skeleton" aria-label="Huesos" title="Huesos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 14l6-6a3 3 0 1 1 5-3 3 3 0 1 1-3 5l-6 6a3 3 0 1 1-5 3 3 3 0 1 1 3-5Z"/></svg></button><i class="split" aria-hidden="true"></i><button type="button" id="ikToggle" aria-label="Cinemática inversa (IK)" aria-pressed="false" title="Cinemática inversa (IK)">IK</button></div>
   <div class="project-name"><span class="saved-dot"></span><span id="currentName">Adulto atlético</span><span class="muted mini"> · Local</span></div>
-  <div class="top-actions"><button id="transferBtn" class="button secondary"><span class="wide">Importar /</span> biblioteca</button><button id="freezeBtn" class="button secondary" title="Vista limpia a pantalla completa"><span class="lock-icon">⛶</span> Congelar</button><button id="exportBtn" class="button accent">Exportar <span class="wide">PNG</span></button></div>
+  <div class="top-actions"><button id="transferBtn" class="button secondary"><span class="wide">Importar /</span> biblioteca</button><button id="freezeBtn" class="button secondary" title="Vista limpia a pantalla completa" aria-label="Congelar"><span class="lock-icon" aria-hidden="true">⛶</span> <span class="freeze-label">Congelar</span></button><button id="exportBtn" class="button accent">Exportar <span class="wide">PNG</span></button></div>
 </header>
 <nav class="workspace-nav" aria-label="Espacio de trabajo">
  <div class="workspace-tabs" role="group" aria-label="Modo de edición">
@@ -218,8 +225,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=31"></script><script src="app.js?v=31"></script>
-<script src="gizmo.js?v=31"></script><script>
+<script src="engine.js?v=32"></script><script src="app.js?v=32"></script>
+<script src="gizmo.js?v=32"></script><script>
 (()=>{
  const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
  let frame

@@ -85,7 +85,19 @@ function capturePoseMove(rig,boneId,enabled){
   return {type:"root",id:boneId,offset,chains}
  }
  const chain=enabled?captureIKChain(rig,boneId,objects):null;
- return chain?{type:"endpoint",id:boneId,offset,chains:[chain]}:null
+ if(chain)return {type:"endpoint",id:boneId,offset,chains:[chain]};
+ // Elbows and knees control the bend plane when IK is enabled.
+ if(enabled&&(b.kind==="shin"||b.kind==="forearm")){
+  const endpoint=rig.bones.find(x=>x.parent===b.id&&ikChainBones(rig,x.id)?.lower.id===b.id);
+  const c=endpoint&&captureIKChain(rig,endpoint.id,objects);
+  if(c)return {type:"pole",id:boneId,offset,chains:[c]};
+ }
+ // For any other child joint, move it on the sphere of its parent limb.
+ // This is a forward-kinematic rotation, never an anatomy/rest-offset edit.
+ const parent=objects.find(o=>o.bone.id===b.parent),obj=objects.find(o=>o.bone.id===boneId);
+ if(!parent||!obj)return null;
+ const H=ikUnscale(rig,parent.start),T=ikUnscale(rig,obj.start);
+ return {type:"joint",id:boneId,offset,chains:[],parent:parent.bone.id,H,T,world:parent.rot.slice(),original:(parent.bone.rot||ikZero).slice()};
 }
 function resetIKRotations(rig,chains){for(const c of chains)for(const [id,rot] of c.originals){const b=rig.bones.find(x=>x.id===id);if(b)b.rot=rot.slice()}}
 function rootMoveFraction(chains,delta){
@@ -105,8 +117,23 @@ function adjustPoseMove(rig,move,delta){
   delta=V.sub(V.add(move.offset,delta).map(v=>clamp(v,-20,20)),move.offset);
   let f=rootMoveFraction(move.chains,delta),d=V.mul(delta,f);rig.poseOffset=V.add(move.offset,d);
   if(V.len(d)>1e-7)for(const c of move.chains)solveIKChain(rig,c,c.T);
- }else{
+ }else if(move.type==="endpoint"){
   const c=move.chains[0];if(V.len(delta)>1e-7)solveIKChain(rig,c,V.add(c.T,delta))
+ }else if(move.type==="pole"){
+  const c=move.chains[0],axis=V.norm(V.sub(c.T,c.H));
+  if(V.len(delta)>1e-7){
+   const desired=V.add(c.K,delta),pole=ikReject(V.sub(desired,c.H),axis);
+   if(V.len(pole)>1e-6)solveIKChain(rig,{...c,pole:V.norm(pole)},c.T)
+  }
+ }else if(move.type==="joint"){
+  const parent=rig.bones.find(b=>b.id===move.parent);if(!parent)return false;
+  parent.rot=move.original.slice();
+  const from=V.sub(move.T,move.H),to=V.add(from,delta);
+  if(V.len(delta)>1e-7&&V.len(from)>1e-7&&V.len(to)>1e-7){
+   const gp=computeRig(rig).find(o=>o.bone.id===parent.parent);
+   const world=M.mul(alignDirections(from,to),move.world);
+   setIKWorldRotation(rig,parent,world,gp?.rot||M.id())
+  }
  }
  return true
 }
