@@ -71,7 +71,7 @@ function updateTag(){let b=currentBone();$("#selectedTag").lastElementChild.text
 function syncWorkspace(){
  const isRig=state.mode==="rig";
  if(isRig)state.library="rigs";else if(state.library==="rigs")state.library="poses";
- $("[data-workspace]").forEach(b=>{const active=b.dataset.workspace===state.mode;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))});
+ $$("[data-workspace]").forEach(b=>{const active=b.dataset.workspace===state.mode;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))});
  $("#poseLibraryTabs").hidden=isRig;$("#figureSection").hidden=!isRig;$("#addBone").hidden=!isRig;$("#backgroundSection").hidden=isRig;$("#poseBottom").hidden=isRig;
  $("#libraryTitle").textContent=isRig?"Personajes":"Poses y escenas";$("#inspectorTitle").textContent=isRig?"Crear personaje":"Posar";
  $("#mobileProps").textContent=isRig?"☷ Personaje":"☷ Pose";
@@ -83,7 +83,7 @@ function switchWorkspace(mode){
  // The model editor displays the rest rig. Pose rotations remain untouched.
  closePanels();$("#inspectorPanel .inspector-scroll").scrollTop=0;updateAll();persist();
 }
-$("[data-workspace]").forEach(b=>b.onclick=()=>switchWorkspace(b.dataset.workspace));
+$$("[data-workspace]").forEach(b=>b.onclick=()=>switchWorkspace(b.dataset.workspace));
 function rigItems(){return [...presets,...state.rigs]}
 function poseItems(){return [...posePresets,...state.poses]}
 function thumb(item,isPose){let strong=item.id==="strong",child=item.id==="child",cent=item.id==="centaur",p=isPose?item.id:"",torso=strong?12:child?7:9;const stroke="#b8c2bd",limb=strong?4.8:child?3.3:4;let ly=p==="tpose"?13:p==="action"?18:29,rx=p==="tpose"?31:p==="fight"?28:27;return '<svg viewBox="0 0 36 48" aria-hidden="true"><g fill="none" stroke="'+stroke+'" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="'+(child?8:6)+'" r="'+(child?5.4:4.7)+'" fill="'+stroke+'" stroke="none"/><path d="M18 12 L18 27" stroke-width="'+torso+'"/><path d="M13 14 L'+(p==="tpose"?3:6)+' '+(p==="tpose"?14:ly)+' M23 14 L'+rx+' '+ly+'" stroke-width="'+limb+'"/><path d="M16 27 L'+(p==="action"?7:12)+' 42 M20 27 L'+(p==="action"?29:24)+' 42" stroke-width="'+limb+'"/>'+(cent?'<path d="M18 25 L30 25 M30 25 L31 41 M25 25 L23 40" stroke-width="5"/>':'')+'</g></svg>'}
