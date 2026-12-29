@@ -122,11 +122,11 @@ const posePresets=[
 {id:"sit",name:"Sentado",desc:"Descanso · piernas flexionadas",map:{thighL:[-89,0,4],thighR:[-89,0,-4],shinL:[90,0,0],shinR:[90,0,0],upperarmL:[-12,0,11],forearmL:[-72,14,0],upperarmR:[-12,0,-11],forearmR:[-72,-14,0]}}
 ];
 let stored;try{stored=JSON.parse(localStorage.getItem(key)||"null")}catch{}
-let state={rig:clone(stored?.rig||presets[0]),rigs:stored?.rigs||[],poses:stored?.poses||[],scenes:stored?.scenes||[],sceneId:stored?.sceneId||"",selected:stored?.selected||"chest",mode:stored?.mode==="rig"||!stored?"rig":"pose",style:stored?.style==="skeleton"?"skeleton":"smooth",bg:stored?.bg||"#262c34",grid:stored?.grid??true,library:stored?.mode==="rig"||!stored?"rigs":stored?.library==="scenes"?"scenes":"poses",poseId:stored?.poseId||"neutral",tool:"select",ik:stored?.ik!==false,frozen:false};
+let state={rig:clone(stored?.rig||presets[0]),rigs:stored?.rigs||[],poses:stored?.poses||[],scenes:stored?.scenes||[],sceneId:stored?.sceneId||"",selected:stored?.selected||"chest",mode:stored?.mode==="rig"||!stored?"rig":"pose",style:stored?.style==="skeleton"?"skeleton":"smooth",bg:stored?.bg||"#262c34",grid:stored?.grid??true,library:stored?.mode==="rig"||!stored?"rigs":stored?.library==="scenes"?"scenes":"poses",poseId:stored?.poseId||"neutral",tool:"select",ik:stored?.ik!==false,autoBoneShape:stored?.autoBoneShape!==false,frozen:false};
 if(!Array.isArray(state.rig.bones)||!state.rig.bones.length)state.rig=clone(presets[0]);let engine;
 try{engine=new PoseEngine($("#scene"));engine.cam.fov=cameraFov(stored?.cameraFov);engine.resetCamera(state.rig,state.mode==="rig")}catch(e){try{engine=new SoftwarePoseEngine($("#scene"));engine.cam.fov=cameraFov(stored?.cameraFov);engine.resetCamera(state.rig,state.mode==="rig")}catch(err){$("#fallback").hidden=false;console.error(err)}}
 let undo=[],redo=[],renderPending=false,toastTimer,saveTimer;
-function saveNow(){try{localStorage.setItem(key,JSON.stringify({rig:state.rig,rigs:state.rigs,poses:state.poses,scenes:state.scenes,sceneId:state.sceneId,library:state.library,selected:state.selected,mode:state.mode,ik:state.ik,style:state.style,bg:state.bg,grid:state.grid,poseId:state.poseId,cameraFov:cameraFov(engine?.cam.fov)}))}catch(e){notify("No se pudo guardar en el almacenamiento local.")}}
+function saveNow(){try{localStorage.setItem(key,JSON.stringify({rig:state.rig,rigs:state.rigs,poses:state.poses,scenes:state.scenes,sceneId:state.sceneId,library:state.library,selected:state.selected,mode:state.mode,ik:state.ik,autoBoneShape:state.autoBoneShape,style:state.style,bg:state.bg,grid:state.grid,poseId:state.poseId,cameraFov:cameraFov(engine?.cam.fov)}))}catch(e){notify("No se pudo guardar en el almacenamiento local.")}}
 function persist(){clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,160)}
 window.addEventListener("pagehide",saveNow);
 function snapshot(){return clone({rig:state.rig,rigs:state.rigs,poses:state.poses,scenes:state.scenes,sceneId:state.sceneId,selected:state.selected,poseId:state.poseId,camera:engine?clone(engine.cam):null,style:state.style,bg:state.bg,grid:state.grid})}
@@ -341,10 +341,27 @@ function boneTypeValue(b){
  }
  return BONE_TYPES.has(b.kind)?b.kind:"generic";
 }
-function applyBoneType(b,value){
+// Width/depth relative to the segment length. Changing the shape should
+// never change its joint-to-joint length or move its children.
+const BONE_SHAPE_RATIOS={
+ generic:[.22,.19],pelvis:[1.26,.79],abdomen:[.76,.53],chest:[.93,.55],neck:[.60,.59],head:[.39,.37],
+ upperarm:[.19,.18],forearm:[.17,.155],hand:[.32,.22],thigh:[.195,.19],shin:[.151,.15],foot:[.375,.275],
+ "animal:trunk":[.56,.40],"animal:animalNeck":[.24,.21],"animal:skull":[.50,.43],"animal:muzzle":[.42,.45],
+ "animal:ear":[.32,.20],"animal:flop":[.29,.17],"animal:horn":[.18,.18],"animal:animalTail":[.13,.13],"animal:tailTuft":[.25,.25],
+ "animal:animalUpper":[.15,.16],"animal:animalLower":[.085,.087],"animal:paw":[.47,.40],"animal:hoof":[.47,.56],
+ "animal:spiderThorax":[.44,.50],"animal:spiderAbdomen":[.43,.47],"animal:spiderPalp":[.16,.16],
+ "animal:spiderUpper":[.070,.072],"animal:spiderLower":[.040,.041],"animal:spiderFoot":[.16,.15]
+};
+function adaptBoneShape(b,value=boneTypeValue(b)){
+ const ratio=BONE_SHAPE_RATIOS[value];if(!ratio)return false;
+ b.width=clamp(b.length*ratio[0],.02,1.5);b.depth=clamp(b.length*ratio[1],.02,1.5);
+ return true
+}
+function applyBoneType(b,value,adapt=false){
  const type=BONE_TYPES.get(value);if(!type)return false;
  b.kind=type.kind;
  if(type.part)b.animalPart=type.part;else delete b.animalPart;
+ if(adapt)adaptBoneShape(b,value);
  return true
 }
 function boneTypeOptions(selected="generic"){
@@ -353,10 +370,21 @@ function boneTypeOptions(selected="generic"){
 function renderBoneControls(){const isRig=state.mode==="rig";let b=currentBone(),e=$("#boneControls");e.replaceChildren();if(!b){$("#boneTitle").textContent="Transformación";return}$("#boneTitle").textContent=boneLabel(b);
  if(isRig){
   const field=document.createElement("label");field.className="bone-type-field";field.htmlFor="boneKind";field.textContent="Tipo de hueso";
-  const select=document.createElement("select");select.id="boneKind";select.innerHTML=boneTypeOptions(boneTypeValue(b));field.append(select);e.append(field);
+  const select=document.createElement("select");select.id="boneKind";select.setAttribute("aria-label","Tipo de hueso");select.innerHTML=boneTypeOptions(boneTypeValue(b));field.append(select);e.append(field);
+  const controls=document.createElement("div");controls.className="bone-shape-options";
+  const autoLabel=document.createElement("label");autoLabel.className="bone-shape-auto";
+  const auto=document.createElement("input");auto.type="checkbox";auto.checked=state.autoBoneShape;auto.id="autoBoneShape";autoLabel.append(auto,document.createTextNode("Adaptar proporciones"));
+  auto.onchange=()=>{state.autoBoneShape=auto.checked;persist()};
+  const fit=document.createElement("button");fit.className="text-btn bone-fit";fit.type="button";fit.textContent="Ajustar ahora";fit.title="Aplica el grosor y la profundidad propios del tipo actual, sin cambiar la longitud";controls.append(autoLabel,fit);e.append(controls);
+  const showShape=message=>{
+   const wasSkeleton=state.style==="skeleton";state.style="smooth";state.sceneId="";updateAll();persist();notify(message+(wasSkeleton?" · vista Liso":""))
+  };
   select.onchange=()=>{
    if(state.mode!=="rig"||currentBone()!==b||select.value===boneTypeValue(b)||!BONE_TYPES.has(select.value))return;
-   history();applyBoneType(b,select.value);state.sceneId="";updateAll();persist();notify("Tipo de hueso actualizado")
+   const value=select.value,type=BONE_TYPES.get(value);history();applyBoneType(b,value,state.autoBoneShape);showShape(type.label+" · "+(state.autoBoneShape?"forma y proporciones":"forma actualizada"))
+  };
+  fit.onclick=()=>{
+   if(state.mode!=="rig"||currentBone()!==b)return;history();adaptBoneShape(b);showShape("Proporciones del tipo aplicadas")
   };
  }
  let rkey=isRig?"rest":"rot";b[rkey] ||= [0,0,0];let title=document.createElement("div");title.className="subhead";title.textContent=isRig?"Orientación base":"Rotación de la pose";e.append(title);for(let i=0;i<3;i++){let axis=["X · inclinación","Y · giro","Z · lateral"][i];e.append(makeRange(axis,b[rkey][i],-180,180,1,v=>{b[rkey][i]=v;changed()},()=>b[rkey][i]))}
@@ -398,7 +426,7 @@ function itemMenu(item,type,builtin){
 }
 $("#saveItem").onclick=()=>saveActive();
 $("#newItem").onclick=()=>{if(state.library!=="rigs"){saveActive(true);return}modal("Nuevo esqueleto",'<p class="modal-copy">Empieza desde un preset o construye un esqueleto desde un único hueso.</p><label class="modal-field">Plantilla<select id="newRigBase"><option value="empty">Vacío · hueso raíz</option>'+presets.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("")+'<option value="current">Duplicar el esqueleto actual</option></select></label><label class="modal-field">Nombre<input id="newRigName" value="Esqueleto personalizado" maxlength="70"></label><div class="modal-actions"><button class="button secondary" id="cancelModal">Cancelar</button><button class="button accent" id="createRig">Crear</button></div>');$("#cancelModal").onclick=closeModal;$("#createRig").onclick=()=>{let name=$("#newRigName").value.trim(),base=$("#newRigBase").value;if(!name)return;history();let r=base==="empty"?{name,scale:1,width:1,muscle:1,rootHeight:1,bones:[bone("root","Raíz",null,"generic",[0,1,0],.8,.2,.2)]}:clone(base==="current"?state.rig:presets.find(x=>x.id===base));r.bones.forEach(b=>b.rot=[0,0,0]);r.poseOffset=[0,0,0];r.name=name;r.id="rig-"+uid();r.desc=r.bones.length+" huesos · personalizado";state.rigs.push(clone(r));state.rig=r;state.poseId="neutral";state.sceneId="";state.selected=r.bones[0].id;engine?.resetCamera(state.rig);closeModal();updateAll();persist();notify("Esqueleto creado")}}
-$("#addBone").onclick=()=>{modal("Añadir hueso",'<label class="modal-field">Nombre<input id="addName" value="Hueso nuevo" maxlength="70"></label><label class="modal-field">Conectar a<select id="addParent">'+state.rig.bones.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===state.selected?"selected":"")+'>'+esc(b.name)+'</option>').join("")+'</select></label><label class="modal-field">Tipo de pieza<select id="addKind">'+boneTypeOptions()+'</select></label><label class="modal-field">Dirección inicial<select id="addDir"><option value="0,1,0">Arriba (+Y)</option><option value="0,-1,0">Abajo (−Y)</option><option value="1,0,0">Derecha (+X)</option><option value="-1,0,0">Izquierda (−X)</option><option value="0,0,1">Delante (+Z)</option><option value="0,0,-1">Detrás (−Z)</option></select></label><div class="modal-actions"><button class="button secondary" id="cancelModal">Cancelar</button><button class="button accent" id="createBone">Añadir</button></div>');$("#cancelModal").onclick=closeModal;$("#createBone").onclick=()=>{if(state.rig.bones.length>=100){notify("Límite de 100 huesos.");return}let n=$("#addName").value.trim();if(!n)return;history();let b=bone("bone-"+uid(),n,$("#addParent").value,"generic",$("#addDir").value.split(",").map(Number),.6,.15,.14);applyBoneType(b,$("#addKind").value);state.rig.bones.push(b);state.selected=b.id;closeModal();updateAll();renderBones(true);persist();notify("Hueso añadido")}}
+$("#addBone").onclick=()=>{modal("Añadir hueso",'<label class="modal-field">Nombre<input id="addName" value="Hueso nuevo" maxlength="70"></label><label class="modal-field">Conectar a<select id="addParent">'+state.rig.bones.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===state.selected?"selected":"")+'>'+esc(b.name)+'</option>').join("")+'</select></label><label class="modal-field">Tipo de pieza<select id="addKind">'+boneTypeOptions()+'</select></label><label class="modal-field">Dirección inicial<select id="addDir"><option value="0,1,0">Arriba (+Y)</option><option value="0,-1,0">Abajo (−Y)</option><option value="1,0,0">Derecha (+X)</option><option value="-1,0,0">Izquierda (−X)</option><option value="0,0,1">Delante (+Z)</option><option value="0,0,-1">Detrás (−Z)</option></select></label><div class="modal-actions"><button class="button secondary" id="cancelModal">Cancelar</button><button class="button accent" id="createBone">Añadir</button></div>');$("#cancelModal").onclick=closeModal;$("#createBone").onclick=()=>{if(state.rig.bones.length>=100){notify("Límite de 100 huesos.");return}let n=$("#addName").value.trim();if(!n)return;history();let b=bone("bone-"+uid(),n,$("#addParent").value,"generic",$("#addDir").value.split(",").map(Number),.6,.15,.14);applyBoneType(b,$("#addKind").value,true);state.rig.bones.push(b);state.selected=b.id;closeModal();updateAll();renderBones(true);persist();notify("Hueso añadido")}}
 $("#resetBone").onclick=()=>{let b=currentBone();if(!b)return;history();b[state.mode==="rig"?"rest":"rot"]=[0,0,0];updateAll();persist()};$("#resetPose").onclick=()=>{history();state.rig.bones.forEach(b=>b.rot=[0,0,0]);state.rig.poseOffset=[0,0,0];state.poseId="neutral";state.sceneId="";updateAll();persist();notify("Pose neutra restaurada")};
 $$("[data-library]").forEach(b=>b.onclick=()=>{state.library=b.dataset.library;$("#librarySearch").value="";renderLibrary()});$("#librarySearch").oninput=renderLibrary;
 $$("[data-style]").forEach(b=>b.onclick=()=>{history();state.style=b.dataset.style;updateAll();persist()});
