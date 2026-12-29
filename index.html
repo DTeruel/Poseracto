@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=21"><style>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=22"><style>
 .history{align-items:center}.split{width:1px;height:24px;margin:0 6px;background:#414b57}
 #toggleGrid,#resetCamera{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;color:#cad3dc;padding:0}
 #toggleGrid.active{background:#35413b;color:var(--accent)}
@@ -101,7 +101,7 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
     </div>
     <div class="view-controls"><div class="camera-view"><div class="camera-orientation"><canvas id="nav3" aria-label="Orientación 3D"></canvas><select id="projection" hidden><option value="persp">Perspectiva</option><option value="ortho">Ortográfica</option></select><button id="proj"></button></div></div><button id="showInspector" class="ico mobile-only" aria-label="Abrir propiedades">☷</button></div>
     <div id="selectedTag" class="selected-tag"><span class="tag-dot"></span><span>Sin selección</span></div>
-    <div class="stage-bottom"><div class="stage-status"><span>⌖</span> <span id="hint">Toca un hueso para seleccionarlo · Arrastra el fondo para orbitar</span></div><div class="camera-bottom"><div id="fovControl" class="fov-control" title="Campo de visión vertical"><label for="cameraFov">FOV</label><div class="fov-track"><input type="range" id="cameraFov" min="15" max="100" step="1" value="45" aria-label="FOV de cámara"></div><output id="fovValue" for="cameraFov">45°</output></div><div class="zoom"><button id="resetCamera" title="Centrar cámara" aria-label="Centrar cámara"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg></button></div></div></div>
+    <div class="stage-bottom"><div class="stage-status"><span>⌖</span> <span id="hint">Toca un hueso para seleccionarlo · Arrastra el fondo para orbitar</span></div><div class="camera-bottom"><div id="fovControl" class="fov-control" title="Perspectiva (FOV) · conserva el encuadre"><label for="cameraFov">FOV</label><div class="fov-track"><input type="range" id="cameraFov" min="15" max="100" step="1" value="45" aria-label="FOV de cámara"></div><output id="fovValue" for="cameraFov">45°</output></div><div class="zoom"><button id="resetCamera" title="Centrar cámara" aria-label="Centrar cámara"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg></button></div></div></div>
     <button id="unlock" class="unlock" aria-label="Mantén pulsado para desbloquear"><span class="unlock-fill"></span><span>⌑ Mantén pulsado para desbloquear</span></button>
   </section>
   <aside class="inspector panel" id="inspectorPanel">
@@ -118,8 +118,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=21"></script><script src="app.js?v=21"></script>
-<script src="gizmo.js?v=21"></script><script>
+<script src="engine.js?v=22"></script><script src="app.js?v=22"></script>
+<script src="gizmo.js?v=22"></script><script>
 (()=>{
  const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
  let frame
