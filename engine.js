@@ -19,9 +19,9 @@ function ortho(w,h,n,f){return [2/w,0,0,0,0,2/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f
 function basisAlong(dir,rot){let y=V.norm(dir),ref=V.norm(M.apply(rot,[0,0,1]));if(Math.abs(V.dot(ref,y))>.94)ref=M.apply(rot,[1,0,0]);let x=V.norm(V.cross(y,ref)),z=V.norm(V.cross(x,y));return [x,y,z]}
 function computeRig(rig){const out={},order=[];const byId=new Map(rig.bones.map(b=>[b.id,b]));let visiting=new Set();function solve(b){if(out[b.id])return out[b.id];if(visiting.has(b.id))return null;visiting.add(b.id);const parent=byId.has(b.parent)?solve(byId.get(b.parent)):null;let prev=parent?.rot||M.id(),rot=M.mul(prev,M.mul(M.rot(b.rest||[0,0,0]),M.rot(b.rot||[0,0,0])));let scale=rig.scale||1;let start=V.add(parent?parent.end:[0,rig.rootHeight||2.43,0],M.apply(prev,b.offset||[0,0,0]));let dir=V.norm(M.apply(rot,b.dir||[0,1,0]));let end=V.add(start,V.mul(dir,b.length));let o={bone:b,start,end,rot,dir};out[b.id]=o;order.push(o);visiting.delete(b.id);return o}rig.bones.forEach(solve);let s=rig.scale||1;let width=rig.width||1;for(let o of order){for(let k of ["start","end"]){o[k]=o[k].map((n,i)=>n*s*(i===0?width:1));}o.dir=V.norm(V.sub(o.end,o.start));}return order}
 const FORM_PROFILES={
- torso:[3.8,2.6,.27], waist:[3.9,2.5,.06], pelvis:[3.6,2.5,.27],
+ torso:[3.25,2.6,.24], waist:[3.5,2.5,.06], pelvis:[2.9,2.4,.15], bust:[3.1,2.75,.12],
  arm:[4.2,2.5,-.24], forearm:[3.8,2.3,-.36], thigh:[4.7,2.6,-.26], shin:[4.0,2.4,-.37],
- head:[3.25,2.35,.22], shoulder:[3.2,2.2,.04], hand:[4.1,2.5,-.22], foot:[4.0,3.0,.07], neck:[4.6,2.1,0], generic:[4.4,2.4,-.10]
+ head:[2.85,2.35,.20], shoulder:[3.2,2.2,.04], hand:[4.1,2.5,-.22], foot:[3.3,2.6,.13], neck:[4.6,2.1,0], generic:[4.4,2.4,-.10]
 };
 // Simple matte mannequin materials. Articulations are a darker tone,
  // not separate muscles. Palette and joint dimensions remain rig-independent.
@@ -35,12 +35,12 @@ function jointRadius(kind,width,depth,size=1){
  const factor=kind==="upperarm"?.94:kind==="forearm"?.90:kind==="shin"?.92:0;
  return factor*Math.min(width,depth)*size;
 }
-function formPoint(profile,t,theta){const [p,q,taper]=FORM_PROFILES[profile]||FORM_PROFILES.generic,y=Math.cos(t),r=Math.pow(Math.max(0,1-Math.pow(Math.abs(y),p)),1/p)*(1+taper*y),pow=x=>Math.sign(x)*Math.pow(Math.abs(x),2/q);return [r*pow(Math.cos(theta)),y,r*pow(Math.sin(theta))]}
+function formPoint(profile,t,theta){const [p,q,taper]=FORM_PROFILES[profile]||FORM_PROFILES.generic,y=Math.cos(t),r=Math.pow(Math.max(0,1-Math.pow(Math.abs(y),p)),1/p)*(1+taper*y),pow=x=>Math.sign(x)*Math.pow(Math.abs(x),2/q);const z=r*pow(Math.sin(theta));return [r*pow(Math.cos(theta)),y,profile==="foot"?Math.min(z,.64):z]}
 function convexHull(points){const p=points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(p.length<=3)return p;const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);let l=[],u=[];for(let x of p){while(l.length>1&&cross(l[l.length-2],l[l.length-1],x)<=0)l.pop();l.push(x)}for(let i=p.length-1;i>=0;i--){let x=p[i];while(u.length>1&&cross(u[u.length-2],u[u.length-1],x)<=0)u.pop();u.push(x)}l.pop();u.pop();return l.concat(u)}
 class PoseEngine{
 constructor(canvas){this.canvas=canvas;this.gl=canvas.getContext("webgl",{antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:false});if(!this.gl)throw Error("WebGL no disponible");const gl=this.gl;this.mesh=this.sphere();this.meshes={};this.lineBuffer=gl.createBuffer();this.program=this.makeProgram(
 'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uModel; uniform mat4 uVP; uniform mat3 uNormal; varying vec3 vNorm; varying vec3 vWorld; void main(){vec4 w=uModel*vec4(aPos,1.0); vWorld=w.xyz; vNorm=normalize(uNormal*aNormal); gl_Position=uVP*w;}',
-'precision mediump float; varying vec3 vNorm; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uEye; uniform float uAlpha; uniform float uFlat; void main(){vec3 n=normalize(vNorm); vec3 e=normalize(uEye-vWorld); vec3 light=normalize(vec3(-3.0,5.0,5.0)-vWorld*.15); float d=max(dot(n,light),0.0); float fill=max(dot(n,normalize(vec3(4.,2.,-3.))),0.0); float rim=pow(1.0-max(dot(n,e),0.0),2.2); float spec=pow(max(dot(n,normalize(light+e)),0.0),30.0); vec3 c=uColor*(0.47+0.52*d+0.13*fill)+vec3(0.13)*rim+vec3(0.12)*spec; gl_FragColor=vec4(mix(c,uColor,uFlat),uAlpha);}'
+'precision mediump float; varying vec3 vNorm; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uEye; uniform float uAlpha; uniform float uFlat; void main(){vec3 n=normalize(vNorm); vec3 e=normalize(uEye-vWorld); vec3 light=normalize(vec3(-3.0,5.0,5.0)-vWorld*.15); float d=max(dot(n,light),0.0); float fill=max(dot(n,normalize(vec3(4.,2.,-3.))),0.0); float rim=pow(1.0-max(dot(n,e),0.0),2.2); float spec=pow(max(dot(n,normalize(light+e)),0.0),30.0); vec3 c=uColor*(0.47+0.52*d+0.13*fill)+vec3(0.10)*rim+vec3(0.045)*spec; gl_FragColor=vec4(mix(c,uColor,uFlat),uAlpha);}'
 );this.loc={};["aPos","aNormal"].forEach(n=>this.loc[n]=gl.getAttribLocation(this.program,n));["uModel","uVP","uNormal","uColor","uEye","uAlpha","uFlat"].forEach(n=>this.loc[n]=gl.getUniformLocation(this.program,n));this.cam={yaw:.25,pitch:.10,distance:8.5,target:[0,2.4,0],projection:"persp",fov:45};this.objects=[];this.last=null;gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)}
 makeProgram(v,f){let g=this.gl;let compile=(type,src)=>{let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));return s};let p=g.createProgram();g.attachShader(p,compile(g.VERTEX_SHADER,v));g.attachShader(p,compile(g.FRAGMENT_SHADER,f));g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
 sphere(){let g=this.gl,a=[],ind=[],rows=20,cols=28;for(let i=0;i<=rows;i++){let p=i*Math.PI/rows;for(let j=0;j<=cols;j++){let t=j*2*Math.PI/cols;let x=Math.sin(p)*Math.cos(t),y=Math.cos(p),z=Math.sin(p)*Math.sin(t);a.push(x,y,z,x,y,z)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){let p=i*(cols+1)+j,q=p+cols+1;ind.push(p,q,p+1,q,q+1,p+1)}let vb=g.createBuffer(),ib=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ind),g.STATIC_DRAW);return {vb,ib,count:ind.length}}
@@ -63,7 +63,8 @@ case "pelvis":f(.49,[width,len*.56,depth],"pelvis");break;
 case "abdomen":f(.50,[width,len*.54,depth],"waist");break;
 case "chest":
  f(.48,[width,len*.54,depth],"torso");
- if(rig.bodyForm==="feminine"||rig.id==="curvy")for(let s of [-1,1])e(.60,[width*.43,len*.30,depth*.48],s*width*.42,depth*.72,detail);
+ if(rig.bodyForm==="feminine"||rig.id==="curvy")for(let side of [-1,1])
+  f(.59,[width*.45,len*.30,depth*.49],"bust",side*width*.43,depth*.65,color);
  break;
 case "neck":f(.48,[width,len*.56,depth],"neck");break;
 case "head":
@@ -76,7 +77,7 @@ case "upperarm":
  f(.55,[width,len*.39,depth],"arm");
  break;
 case "forearm":
- j(o.start,radius);
+ this.ellipsoid(o.start,world,[radius*.87,radius*.98,radius*.9],joint);
  f(.54,[width,len*.44,depth],"forearm");
  j(o.end,Math.min(width,depth)*.56);
  break;
@@ -89,8 +90,8 @@ case "thigh":
  f(.46,[width,len*.46,depth],"thigh");
  break;
 case "shin":
- j(o.start,radius);
- if(/^shin[LR]$/.test(b.id))this.ellipsoid(V.add(o.start,V.mul(world[2],radius*.63)),world,[radius*.81,radius*.92,radius*.48],joint);
+ this.ellipsoid(o.start,world,[radius*.88,radius*.98,radius*.88],joint);
+ if(/^shin[LR]$/.test(b.id))this.ellipsoid(V.add(o.start,V.mul(world[2],radius*.49)),world,[radius*.80,radius*.90,radius*.43],joint);
  f(.54,[width,len*.44,depth],"shin");
  j(o.end,Math.min(width,depth)*.52);
  break;
