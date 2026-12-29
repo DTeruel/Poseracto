@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=17"><style>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=18"><style>
 .history{align-items:center}.split{width:1px;height:24px;margin:0 6px;background:#414b57}
 #toggleGrid,#resetCamera{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;color:#cad3dc;padding:0}
 #toggleGrid.active{background:#35413b;color:var(--accent)}
@@ -11,7 +11,7 @@
 @container(max-width:345px){.zoom #zoomLabel{display:none}.zoom button{width:32px}}
 @media(max-width:600px){.split{margin:0 3px}#toggleGrid{width:36px}.topbar .brand{gap:0}.topbar .button{padding-inline:6px}}
 @media(max-width:395px){.brand .logo{display:none}.topbar{padding:0 4px;gap:2px}.topbar .history{padding:0}.top-actions{gap:2px}}
-#showLibrary{background:#171d26df;border:1px solid #46515b9e;height:44px;width:44px}@media(max-width:600px){#showLibrary{display:none!important}}#stage:not(:has(#selectTool.active)) #transforms{display:none}#stage:not(:has(#selectTool.active)) .stage-bottom{justify-content:flex-end}.history [data-style]{width:44px;height:44px;display:grid;place-items:center;color:#cad3dc;border-radius:8px;padding:0}.history [data-style].active{color:var(--accent);background:#35413b}.history svg{width:23px;height:23px}
+#showLibrary{background:#171d26df;border:1px solid #46515b9e;height:44px;width:44px}@media(max-width:600px){#showLibrary{display:none!important}}.history [data-style]{width:44px;height:44px;display:grid;place-items:center;color:#cad3dc;border-radius:8px;padding:0}.history [data-style].active{color:var(--accent);background:#35413b}.history svg{width:23px;height:23px}
 @media(max-width:850px){.topbar #transferBtn{display:none}.topbar .project-name{display:none}.top-actions{margin-left:auto}}
 @media(max-width:620px){.topbar .brand{display:none}.history [data-style],.history #toggleGrid{width:36px}.topbar .history{padding:0;gap:0;border:0}.history .split{margin:0 3px}.topbar{padding:0 4px;gap:3px}}
 @media(max-width:350px){.history [data-style],.history #toggleGrid{width:30px}.topbar .button{padding-inline:3px}}
@@ -20,12 +20,15 @@
 #stage .stage-status{display:none}
 #stage .stage-tools{align-items:center;top:76px;max-height:calc(100% - 86px);overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
 .stage-tools>.tool{flex:none}
-#stage #transforms{flex:none;flex-direction:column;align-items:center;gap:3px;padding:5px 0 0;margin-top:3px;border:0;border-top:1px solid #48525d;border-radius:0;background:none;box-shadow:none}
-#stage #transforms button{flex-direction:column;gap:2px;width:52px;min-width:44px;height:49px;padding:0;font-size:10px}
-#stage #transforms button b{font-size:20px;line-height:21px}
-#stage .stage-tools:not(:has(#selectTool.active)) #transforms{display:none}
-@media(max-width:600px){#stage #transforms button{width:45px;height:44px}}
-@media(max-height:520px){#stage .stage-tools{top:64px;max-height:calc(100% - 68px)}#stage .stage-tools>.tool{min-height:44px;height:46px}#stage #transforms button{height:44px}}
+#stage .stage-tools>.tool{width:74px;height:60px;min-height:60px;gap:4px;padding:0;font-size:12px}
+#stage .tool.active{background:#343f31;color:var(--accent);box-shadow:inset 0 0 0 1px #bde84b55}
+#selectedTag{bottom:80px}
+#proj{background:#161c2580;border:none;font-size:12px;height:34px;width:78px;border-radius:12px}
+#nav3{height:108px;width:108px}
+.view-controls{gap:0}
+.stage-bottom{container-type:inline-size}
+@container(max-width:470px){.zoom{gap:0}}
+@media(max-height:520px),(max-width:600px){#stage .stage-tools{top:64px;max-height:calc(100% - 68px)}#stage .stage-tools>.tool{min-height:48px;height:48px;width:62px;font-size:11px;gap:2px}}
 html,body{width:100%;height:100%;overflow:hidden;overflow:clip;overscroll-behavior:none;touch-action:pan-x pan-y}
 body{position:fixed;inset:0;height:100dvh;height:var(--screen-h,100dvh);display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .topbar,.mobile-nav{flex:none;min-width:0}
@@ -67,9 +70,7 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
       
     </div>
     <div class="stage-tools">
-      <button id="orbitTool" class="tool" title="Orbitar cámara"><b>⟳</b><span>Orbitar</span></button>
-      <button id="panTool" class="tool" title="Mover cámara"><b>✥</b><span>Mover</span></button>
-      <button id="selectTool" class="tool active" title="Posar / seleccionar"><b>⌖</b><span>Posar</span></button>
+      <button id="selectTool" class="tool active" aria-label="Seleccionar" title="Seleccionar"><b aria-hidden="true">⌖</b><span>Seleccionar</span></button>
     </div>
     <div class="view-controls"><canvas id="nav3" aria-label="Orientación 3D"></canvas><select id="projection" hidden><option value="persp">Perspectiva</option><option value="ortho">Ortográfica</option></select><button id="proj"></button><button id="showInspector" class="ico mobile-only" aria-label="Abrir propiedades">☷</button></div>
     <div id="selectedTag" class="selected-tag"><span class="tag-dot"></span><span>Sin selección</span></div>
@@ -90,8 +91,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=17"></script><script src="app.js?v=17"></script>
-<script src="gizmo.js?v=17"></script><script>document.querySelector('.stage-tools').append(document.getElementById('transforms'))</script><script>
+<script src="engine.js?v=18"></script><script src="app.js?v=18"></script>
+<script src="gizmo.js?v=18"></script><script>
 (()=>{
  const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
  let frame
