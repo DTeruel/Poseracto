@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=10"><style>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=11"><style>
 .history{align-items:center}.split{width:1px;height:24px;margin:0 6px;background:#414b57}
 #toggleGrid,#resetCamera{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;color:#cad3dc;padding:0}
 #toggleGrid.active{background:#35413b;color:var(--accent)}
@@ -11,7 +11,7 @@
 @container(max-width:345px){.zoom #zoomLabel{display:none}.zoom button{width:32px}}
 @media(max-width:600px){.split{margin:0 3px}#toggleGrid{width:36px}.topbar .brand{gap:0}.topbar .button{padding-inline:6px}}
 @media(max-width:395px){.brand .logo{display:none}.topbar{padding:0 4px;gap:2px}.topbar .history{padding:0}.top-actions{gap:2px}}
-</style></head>
+#showLibrary{background:#171d26df;border:1px solid #46515b9e;height:44px;width:44px}@media(max-width:600px){#showLibrary{display:none!important}}</style></head>
 <body>
 <header class="topbar">
   <div class="brand"><div class="logo"><span></span><i></i><b></b></div><div>Poser<span>acto</span><small>ESTUDIO 3D</small></div></div>
@@ -25,12 +25,12 @@
     <div class="tabs"><button class="active" data-library="rigs">Esqueletos</button><button data-library="poses">Poses</button></div>
     <div class="lib-toolbar"><div class="searchwrap"><span>⌕</span><input id="librarySearch" placeholder="Buscar…" aria-label="Buscar referencias"></div><button id="newItem" class="square accent" title="Crear nuevo" aria-label="Crear nuevo">+</button></div>
     <div id="libraryList" class="library-list"></div>
-    <div class="library-bottom"><button id="saveItem" class="button accent full">Guardar esqueleto actual</button><button id="transferBottom" class="button secondary full">Importar / exportar biblioteca</button><p class="mini muted">Guardado en este dispositivo</p></div>
+    <div class="library-bottom"><button id="saveItem" class="button accent full">Guardar…</button><button id="transferBottom" class="button secondary full">Importar / exportar biblioteca</button><p class="mini muted">Guardado en este dispositivo</p></div>
   </aside>
   <section class="stage" id="stage">
     <div class="viewport" id="viewport"><canvas id="scene" aria-label="Visor tridimensional de pose"></canvas><div id="fallback" hidden>Tu navegador necesita WebGL para mostrar el modelo 3D.</div></div>
     <div class="stage-top">
-      <div class="mode-switch"><button id="showLibrary" class="ico mobile-only" aria-label="Abrir biblioteca">▤</button><button class="mode active" data-mode="pose">Posar</button><button class="mode" data-mode="rig">Esqueleto</button></div>
+      <button id="showLibrary" class="ico mobile-only" aria-label="Abrir biblioteca">▤</button>
       <div class="mode-switch appearance"><button data-style="smooth" class="active">Liso</button><button data-style="skeleton">Huesos</button></div>
     </div>
     <div class="stage-tools">
@@ -57,5 +57,5 @@
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=10"></script><script src="app.js?v=10"></script>
-<script src="gizmo.js?v=10"></script></body></html>
+<script src="engine.js?v=11"></script><script src="app.js?v=11"></script>
+<script src="gizmo.js?v=11"></script></body></html>
