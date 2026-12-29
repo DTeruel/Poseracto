@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=34"><script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=35"><script>
 /* Stable entry URL: compare the deployed HTML release without using the
    browser cache. The stylesheet's v= is the release identifier; bump it
    together with the script URLs on every release. */
@@ -72,6 +72,10 @@
  check(true);
 })()
 </script><style>
+.bone-type-field{display:flex;flex-direction:column;gap:6px;margin:2px 0 15px;color:#c4cbd6;font-size:13px;font-weight:600}
+.bone-type-field select{width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #3b4655;border-radius:8px;background:#131a22;color:#e5e9ef;font-size:14px}
+@media(max-width:1100px),(pointer:coarse){.bone-type-field select{font-size:16px;min-height:48px}}
+
 .history #ikToggle{width:44px;height:44px;display:grid;place-items:center;color:#cad3dc;border-radius:8px;padding:0;font-size:14px;font-weight:800;letter-spacing:-.03em;flex:none}
 .history #ikToggle.active{color:var(--accent);background:#35413b}
 .history #ikToggle:not(.active):hover{background:#ffffff12}
@@ -225,8 +229,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=34"></script><script src="app.js?v=34"></script>
-<script src="gizmo.js?v=34"></script><script>
+<script src="engine.js?v=35"></script><script src="app.js?v=35"></script>
+<script src="gizmo.js?v=35"></script><script>
 (()=>{
  const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
  let frame

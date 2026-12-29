@@ -310,7 +310,56 @@ function renderBones(reveal=false){
  if(reveal&&active){let a=active.getBoundingClientRect(),box=e.getBoundingClientRect();if(a.top<box.top)e.scrollTop+=a.top-box.top;else if(a.bottom>box.bottom)e.scrollTop+=a.bottom-box.bottom}
 }
 function selectBone(id){state.selected=id;renderBones(true);renderBoneControls();updateTag();changed()}
-function renderBoneControls(){const isRig=state.mode==="rig";let b=currentBone(),e=$("#boneControls");e.replaceChildren();if(!b){$("#boneTitle").textContent="Transformación";return}$("#boneTitle").textContent=boneLabel(b);let rkey=isRig?"rest":"rot";b[rkey] ||= [0,0,0];let title=document.createElement("div");title.className="subhead";title.textContent=isRig?"Orientación base":"Rotación de la pose";e.append(title);for(let i=0;i<3;i++){let axis=["X · inclinación","Y · giro","Z · lateral"][i];e.append(makeRange(axis,b[rkey][i],-180,180,1,v=>{b[rkey][i]=v;changed()},()=>b[rkey][i]))}
+// Types describe the rendering form and the functional joint kind. Keep
+// the catalogue shared by Add Bone and the properties panel so any new
+// or existing bone can use the same shapes (including creature shells).
+const BONE_TYPE_GROUPS=[
+ ["General y humanoide",[
+  ["generic","Segmento genérico","generic"],["pelvis","Pelvis","pelvis"],
+  ["abdomen","Abdomen","abdomen"],["chest","Tórax","chest"],["neck","Cuello","neck"],["head","Cabeza","head"],
+  ["upperarm","Brazo / hombro","upperarm"],["forearm","Antebrazo / codo","forearm"],["hand","Mano","hand"],
+  ["thigh","Muslo","thigh"],["shin","Pierna / rodilla","shin"],["foot","Pie","foot"]
+ ]],
+ ["Animales",[
+  ["animal:trunk","Tronco animal","generic","trunk"],["animal:animalNeck","Cuello animal","neck","animalNeck"],
+  ["animal:skull","Cabeza animal","generic","skull"],["animal:muzzle","Hocico","generic","muzzle"],
+  ["animal:ear","Oreja puntiaguda","generic","ear"],["animal:flop","Oreja caída","generic","flop"],["animal:horn","Cuerno / osicono","generic","horn"],
+  ["animal:animalTail","Cola","generic","animalTail"],["animal:tailTuft","Punta de cola","generic","tailTuft"],
+  ["animal:animalUpper","Pata · segmento superior","thigh","animalUpper"],["animal:animalLower","Pata · segmento inferior","shin","animalLower"],
+  ["animal:paw","Pata / almohadilla","foot","paw"],["animal:hoof","Pezuña","foot","hoof"]
+ ]],
+ ["Arácnidos",[
+  ["animal:spiderThorax","Cefalotórax","generic","spiderThorax"],["animal:spiderAbdomen","Abdomen de araña","generic","spiderAbdomen"],
+  ["animal:spiderPalp","Pedipalpo","generic","spiderUpper"],["animal:spiderUpper","Pata de araña · fémur","thigh","spiderUpper"],["animal:spiderLower","Pata de araña · tibia","shin","spiderLower"],["animal:spiderFoot","Punta de pata de araña","foot","spiderFoot"]
+ ]]
+];
+const BONE_TYPES=new Map(BONE_TYPE_GROUPS.flatMap(([,items])=>items.map(([value,label,kind,part])=>[value,{label,kind,part}])));
+function boneTypeValue(b){
+ if(b.animalPart){
+  for(const [value,type] of BONE_TYPES)if(type.part===b.animalPart&&type.kind===b.kind)return value;
+  const animal="animal:"+b.animalPart;if(BONE_TYPES.has(animal))return animal;
+ }
+ return BONE_TYPES.has(b.kind)?b.kind:"generic";
+}
+function applyBoneType(b,value){
+ const type=BONE_TYPES.get(value);if(!type)return false;
+ b.kind=type.kind;
+ if(type.part)b.animalPart=type.part;else delete b.animalPart;
+ return true
+}
+function boneTypeOptions(selected="generic"){
+ return BONE_TYPE_GROUPS.map(([label,items])=>'<optgroup label="'+esc(label)+'">'+items.map(([value,name])=>'<option value="'+esc(value)+'"'+(selected===value?' selected':'')+'>'+esc(name)+'</option>').join("")+'</optgroup>').join("");
+}
+function renderBoneControls(){const isRig=state.mode==="rig";let b=currentBone(),e=$("#boneControls");e.replaceChildren();if(!b){$("#boneTitle").textContent="Transformación";return}$("#boneTitle").textContent=boneLabel(b);
+ if(isRig){
+  const field=document.createElement("label");field.className="bone-type-field";field.htmlFor="boneKind";field.textContent="Tipo de hueso";
+  const select=document.createElement("select");select.id="boneKind";select.innerHTML=boneTypeOptions(boneTypeValue(b));field.append(select);e.append(field);
+  select.onchange=()=>{
+   if(state.mode!=="rig"||currentBone()!==b||select.value===boneTypeValue(b)||!BONE_TYPES.has(select.value))return;
+   history();applyBoneType(b,select.value);state.sceneId="";updateAll();persist();notify("Tipo de hueso actualizado")
+  };
+ }
+ let rkey=isRig?"rest":"rot";b[rkey] ||= [0,0,0];let title=document.createElement("div");title.className="subhead";title.textContent=isRig?"Orientación base":"Rotación de la pose";e.append(title);for(let i=0;i<3;i++){let axis=["X · inclinación","Y · giro","Z · lateral"][i];e.append(makeRange(axis,b[rkey][i],-180,180,1,v=>{b[rkey][i]=v;changed()},()=>b[rkey][i]))}
  if(!isRig)return;
  title=document.createElement("div");title.className="subhead";title.textContent="Dimensiones del hueso";e.append(title);for(let [label,k,min,max] of [["Longitud","length",.06,3.8],["Anchura","width",.02,1.5],["Profundidad","depth",.02,1.5]])e.append(makeRange(label,b[k],min,max,.01,v=>{b[k]=v;changed()},()=>b[k]));
  if(["upperarm","forearm","shin"].includes(b.kind))e.append(makeRange("Tamaño articulación",Number.isFinite(b.jointScale)?b.jointScale:1,.75,1.65,.01,v=>{b.jointScale=v;changed()},()=>b.jointScale??1));
@@ -349,7 +398,7 @@ function itemMenu(item,type,builtin){
 }
 $("#saveItem").onclick=()=>saveActive();
 $("#newItem").onclick=()=>{if(state.library!=="rigs"){saveActive(true);return}modal("Nuevo esqueleto",'<p class="modal-copy">Empieza desde un preset o construye un esqueleto desde un único hueso.</p><label class="modal-field">Plantilla<select id="newRigBase"><option value="empty">Vacío · hueso raíz</option>'+presets.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("")+'<option value="current">Duplicar el esqueleto actual</option></select></label><label class="modal-field">Nombre<input id="newRigName" value="Esqueleto personalizado" maxlength="70"></label><div class="modal-actions"><button class="button secondary" id="cancelModal">Cancelar</button><button class="button accent" id="createRig">Crear</button></div>');$("#cancelModal").onclick=closeModal;$("#createRig").onclick=()=>{let name=$("#newRigName").value.trim(),base=$("#newRigBase").value;if(!name)return;history();let r=base==="empty"?{name,scale:1,width:1,muscle:1,rootHeight:1,bones:[bone("root","Raíz",null,"generic",[0,1,0],.8,.2,.2)]}:clone(base==="current"?state.rig:presets.find(x=>x.id===base));r.bones.forEach(b=>b.rot=[0,0,0]);r.poseOffset=[0,0,0];r.name=name;r.id="rig-"+uid();r.desc=r.bones.length+" huesos · personalizado";state.rigs.push(clone(r));state.rig=r;state.poseId="neutral";state.sceneId="";state.selected=r.bones[0].id;engine?.resetCamera(state.rig);closeModal();updateAll();persist();notify("Esqueleto creado")}}
-$("#addBone").onclick=()=>{modal("Añadir hueso",'<label class="modal-field">Nombre<input id="addName" value="Hueso nuevo" maxlength="70"></label><label class="modal-field">Conectar a<select id="addParent">'+state.rig.bones.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===state.selected?"selected":"")+'>'+esc(b.name)+'</option>').join("")+'</select></label><label class="modal-field">Tipo de pieza<select id="addKind"><option value="generic">Segmento genérico</option><option value="upperarm">Brazo</option><option value="thigh">Muslo</option><option value="shin">Pierna</option><option value="hand">Mano</option><option value="foot">Pie</option><option value="head">Cabeza</option><option value="chest">Tórax</option></select></label><label class="modal-field">Dirección inicial<select id="addDir"><option value="0,1,0">Arriba (+Y)</option><option value="0,-1,0">Abajo (−Y)</option><option value="1,0,0">Derecha (+X)</option><option value="-1,0,0">Izquierda (−X)</option><option value="0,0,1">Delante (+Z)</option><option value="0,0,-1">Detrás (−Z)</option></select></label><div class="modal-actions"><button class="button secondary" id="cancelModal">Cancelar</button><button class="button accent" id="createBone">Añadir</button></div>');$("#cancelModal").onclick=closeModal;$("#createBone").onclick=()=>{if(state.rig.bones.length>=100){notify("Límite de 100 huesos.");return}let n=$("#addName").value.trim();if(!n)return;history();let b=bone("bone-"+uid(),n,$("#addParent").value,$("#addKind").value,$("#addDir").value.split(",").map(Number),.6,.15,.14);state.rig.bones.push(b);state.selected=b.id;closeModal();updateAll();renderBones(true);persist();notify("Hueso añadido")}}
+$("#addBone").onclick=()=>{modal("Añadir hueso",'<label class="modal-field">Nombre<input id="addName" value="Hueso nuevo" maxlength="70"></label><label class="modal-field">Conectar a<select id="addParent">'+state.rig.bones.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===state.selected?"selected":"")+'>'+esc(b.name)+'</option>').join("")+'</select></label><label class="modal-field">Tipo de pieza<select id="addKind">'+boneTypeOptions()+'</select></label><label class="modal-field">Dirección inicial<select id="addDir"><option value="0,1,0">Arriba (+Y)</option><option value="0,-1,0">Abajo (−Y)</option><option value="1,0,0">Derecha (+X)</option><option value="-1,0,0">Izquierda (−X)</option><option value="0,0,1">Delante (+Z)</option><option value="0,0,-1">Detrás (−Z)</option></select></label><div class="modal-actions"><button class="button secondary" id="cancelModal">Cancelar</button><button class="button accent" id="createBone">Añadir</button></div>');$("#cancelModal").onclick=closeModal;$("#createBone").onclick=()=>{if(state.rig.bones.length>=100){notify("Límite de 100 huesos.");return}let n=$("#addName").value.trim();if(!n)return;history();let b=bone("bone-"+uid(),n,$("#addParent").value,"generic",$("#addDir").value.split(",").map(Number),.6,.15,.14);applyBoneType(b,$("#addKind").value);state.rig.bones.push(b);state.selected=b.id;closeModal();updateAll();renderBones(true);persist();notify("Hueso añadido")}}
 $("#resetBone").onclick=()=>{let b=currentBone();if(!b)return;history();b[state.mode==="rig"?"rest":"rot"]=[0,0,0];updateAll();persist()};$("#resetPose").onclick=()=>{history();state.rig.bones.forEach(b=>b.rot=[0,0,0]);state.rig.poseOffset=[0,0,0];state.poseId="neutral";state.sceneId="";updateAll();persist();notify("Pose neutra restaurada")};
 $$("[data-library]").forEach(b=>b.onclick=()=>{state.library=b.dataset.library;$("#librarySearch").value="";renderLibrary()});$("#librarySearch").oninput=renderLibrary;
 $$("[data-style]").forEach(b=>b.onclick=()=>{history();state.style=b.dataset.style;updateAll();persist()});
