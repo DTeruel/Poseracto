@@ -1,7 +1,7 @@
 (()=>{
 const nav=$("#nav3"), overlay=document.createElement("canvas"), colors=["#ff7379","#92e67a","#6aafff"],axes=[[1,0,0],[0,1,0],[0,0,1]]
 overlay.id="widget";$("#viewport").append(overlay)
-let hits=[],views=[],drag,spin
+let hits=[],views=[],spin
 function ctx(el){let w=el.clientWidth,h=el.clientHeight;el.width=w*2;el.height=h*2;let c=el.getContext("2d");c.scale(2,2);c.lineCap="round";c.lineJoin="round";return c}
 function line(c,p,color,w){c.beginPath();p.forEach(([x,y])=>c.lineTo(x,y));c.strokeStyle=color;c.lineWidth=w;c.stroke()}
 function dot(c,p,r,color,label="",square=false){c.beginPath();if(square)c.roundRect(p[0]-r,p[1]-r,2*r,2*r,3);else c.arc(...p,r,0,7);c.fillStyle=color;c.fill();c.strokeStyle="#121923bb";c.lineWidth=1.4;c.stroke();c.fillStyle="#101824";c.font="bold 12px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(label,...p)}
@@ -32,7 +32,7 @@ let b=document.createElement("button");b.title=label;b.setAttribute("aria-label"
 b.onclick=()=>{let mask=1<<i;if(flags===mask){notify("Activa otro modificador antes de ocultar este.");return}
 flags^=mask;try{localStorage.setItem("poseracto-gizmo",String(flags))}catch{}refresh();setTool("select");requestRender()};bar.append(b)})
 refresh()
-canvas.addEventListener("pointerdown",e=>{if(state.tool==="select"&&!(flags&2)&&!e.defaultPrevented&&engine&&!state.frozen&&pointers.size===0){let id=engine.pick(...local(e));if(id&&!hits.some(h=>V.len(V.sub(h.pt,local(e)))<h.rad)){selectBone(id);e.preventDefault()}}},true)
+
 window.drawWidgets=()=>{
 if(state.frozen)return
 let c=ctx(nav),r=nav.clientWidth/2,o=[r,r];views=[]
@@ -85,20 +85,15 @@ nav.onpointerdown=e=>{if(!engine)return;nav.setPointerCapture(e.pointerId);spin=
 nav.onpointermove=e=>{if(!spin)return;let [x,y]=V.sub(pos(nav,e),spin.p);engine.cam.yaw=spin.a-x*.022;engine.cam.pitch=clamp(spin.b+y*.022,-1.5707,1.5707);requestRender()}
 nav.onpointerup=e=>{if(!spin)return;let p=pos(nav,e);if(V.len(V.sub(p,spin.p))<6){let v=views.slice().sort((a,b)=>V.len(V.sub(a.p,p))-V.len(V.sub(b.p,p))).find(t=>V.len(V.sub(t.p,p))<20);if(v){let {i,sign:s}=v;engine.cam.yaw=i===0?s*Math.PI/2:i===2&&s<0?Math.PI:0;engine.cam.pitch=i===1?s*1.5707:0;notify((s>0?["Derecha","Superior","Frontal"]:["Izquierda","Inferior","Trasera"])[i])}else $("#proj").click();requestRender()}spin=null}
 nav.onpointercancel=()=>spin=null
-canvas.addEventListener("pointerdown",e=>{
-if(state.frozen||pointers.size||drag||state.tool!=="select")return
-let p=local(e),h=hits.map(t=>({...t,dist:V.len(V.sub(p,t.pt))/t.rad})).filter(t=>t.dist<1).sort((a,b)=>a.dist-b.dist)[0]
-if(!h)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);drag={...h,p,id:e.pointerId,orig:clone(h.b)}
-},true)
-canvas.addEventListener("pointermove",e=>{
-if(!drag||drag.id!==e.pointerId)return
-let {b,orig,k,i,d,type,p,parent}=drag,delta=V.sub(local(e),p),t=V.dot(delta,d)
-if(!drag.started){if(V.len(delta)<3)return;history();drag.started=true}
-if(type==="rotate"){b[k]??=[0,0,0];b[k][i]=Math.round(((orig[k]?.[i]||0)+t*.85+180)%360+360)%360-180}
+window.boneHandles={
+ hit(p,b){return hits.filter(t=>t.b===b).map(t=>({...t,dist:V.len(V.sub(p,t.pt))/t.rad})).filter(t=>t.dist<1).sort((a,b)=>a.dist-b.dist)[0]},
+ rotateEnabled(){return !!(flags&2)},
+ adjust(handle,orig,delta){
+ let {b,k,i,d,type,parent}=handle,t=V.dot(delta,d)
+ if(type==="rotate"){b[k]??=[0,0,0];b[k][i]=Math.round(((orig[k]?.[i]||0)+t*.85+180)%360+360)%360-180}
 else if(type==="move"){let u=M.apply(parent,axes[i]);u[0]*=state.rig.width;let len=Math.max(.35,V.len(plane(u)));b.offset[i]=clamp(orig.offset[i]+t*engine.cam.distance*.82/(canvas.clientHeight*state.rig.scale*len),-2.5,2.5)}
 else ["width","length","depth"].forEach((key,j)=>{if(type==="uniform"||i===j)b[key]=clamp(orig[key]*Math.exp(t*.009),j===1?.06:.02,j===1?3.8:1.5)})
 $("#selectedTag").lastElementChild.textContent=b.name+" · "+({rotate:"Girar",move:"Mover",scale:"Escalar",uniform:"Escala uniforme"})[type]+(type==="uniform"?"":" "+"XYZ"[i]);changed()
-})
-for(let event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,e=>{if(drag?.id===e.pointerId){if(!drag.started){let id=engine.pick(...drag.p);if(id)selectBone(id)}drag=null;renderBoneControls();updateTag();persist()}})
+}}
 const old=updateTag;updateTag=()=>{old();if(state.tool==="select")$("#hint").textContent="Flechas para mover · Aros para girar · Cuadrados para escalar";requestRender()};updateTag()
 })()
