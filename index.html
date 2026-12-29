@@ -1,6 +1,77 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=22"><style>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=23"><script>
+/* Stable entry URL: compare the deployed HTML release without using the
+   browser cache. The stylesheet's v= is the release identifier; bump it
+   together with the script URLs on every release. */
+(()=>{
+ const css=document.querySelector('link[rel="stylesheet"]');
+ const release=Number(new URL(css.getAttribute("href"),location.href).searchParams.get("v"));
+ if(!Number.isSafeInteger(release)||release<1)return;
+ const root=new URL("./",location.href);
+ const cameFromRefresh=new URL(location.href).searchParams.has("_pa_refresh");
+ const started=Date.now();
+ let interacted=false,checking=false,lastCheck=0,available=0;
+ const markInteraction=()=>{interacted=true};
+ ["pointerdown","touchstart","keydown","input"].forEach(type=>document.addEventListener(type,markInteraction,{capture:true,passive:true,once:true}));
+ function freshURL(key,value){
+  const u=new URL("index.html",root);
+  u.searchParams.set(key,value+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,8));
+  return u;
+ }
+ function loadLatest(version){
+  // Same origin: keep the pose library and local storage intact.
+  location.replace(freshURL("_pa_refresh",version).href);
+ }
+ function showUpdate(){
+  const button=document.getElementById("updateAvailable");
+  if(!button){document.addEventListener("DOMContentLoaded",showUpdate,{once:true});return}
+  button.hidden=false;
+  button.textContent="Actualizar Poseracto · v"+available;
+  button.onclick=()=>{
+   // Current work is also persisted by the editor's pagehide handler.
+   if(typeof saveNow==="function")saveNow();
+   loadLatest(available);
+  };
+ }
+ async function check(initial=false){
+  if(!/^https?:$/.test(location.protocol)||checking||(!initial&&Date.now()-lastCheck<20000))return;
+  checking=true;lastCheck=Date.now();
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4500);
+  try{
+   const response=await fetch(freshURL("_pa_check",release).href,{cache:"no-store",credentials:"same-origin",signal:controller.signal});
+   if(!response.ok)return;
+   const page=new DOMParser().parseFromString(await response.text(),"text/html");
+   const href=page.querySelector('link[rel="stylesheet"]')?.getAttribute("href");
+   if(!href)return;
+   const latest=Number(new URL(href,root).searchParams.get("v"));
+   if(!Number.isSafeInteger(latest)||latest<=release)return;
+   available=Math.max(available,latest);
+   // Auto-update on entry only; never interrupt an editing session.
+   if(initial&&!interacted&&!cameFromRefresh&&Date.now()-started<3500){loadLatest(available);return}
+   showUpdate();
+  }catch{/* An offline or slow network must not stop the editor. */}
+  finally{clearTimeout(timeout);checking=false}
+ }
+ document.addEventListener("DOMContentLoaded",()=>{
+  document.getElementById("releaseLabel").textContent="v"+release;
+  // Old shared v= links and our one-time refresh parameter become the
+  // same permanent URL as soon as the editor is loaded.
+  const current=new URL(location.href);
+  if(current.searchParams.has("v")||current.searchParams.has("_pa_refresh")||current.pathname.endsWith("/index.html")){
+   current.searchParams.delete("v");current.searchParams.delete("_pa_refresh");
+   current.pathname=root.pathname;
+   try{history.replaceState(history.state,"",current.href)}catch{}
+  }
+ },{once:true});
+ window.addEventListener("focus",()=>check(false));
+ window.addEventListener("online",()=>check(false));
+ window.addEventListener("pageshow",e=>{if(e.persisted)check(false)});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)check(false)});
+ setInterval(()=>{if(!document.hidden)check(false)},180000);
+ check(true);
+})()
+</script><style>
 .history{align-items:center}.split{width:1px;height:24px;margin:0 6px;background:#414b57}
 #toggleGrid,#resetCamera{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;color:#cad3dc;padding:0}
 #toggleGrid.active{background:#35413b;color:var(--accent)}
@@ -74,6 +145,9 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 @media(max-width:600px){#stage .stage-tools{top:8px;left:8px;max-height:calc(100% - 16px)}#stage .stage-top{left:80px}#stage .view-controls{top:8px;right:5px}#nav3{height:88px;width:88px}.camera-view{gap:4px}.fov-track{height:76px}#cameraFov{width:76px}}
 @media(max-height:520px){.fov-track{height:72px}#cameraFov{width:72px}}
 @media(max-height:430px){#nav3{height:76px;width:76px}#proj{height:28px}.fov-track{height:52px}#cameraFov{width:52px}.camera-bottom{gap:4px}}
+
+#updateAvailable{position:fixed;z-index:30;top:76px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);min-height:44px;box-shadow:0 6px 24px #0007}
+#updateAvailable[hidden],.frozen #updateAvailable{display:none!important}
 </style></head>
 <body>
 <header class="topbar">
@@ -82,13 +156,14 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
   <div class="project-name"><span class="saved-dot"></span><span id="currentName">Adulto atlético</span><span class="muted mini"> · Local</span></div>
   <div class="top-actions"><button id="transferBtn" class="button secondary"><span class="wide">Importar /</span> biblioteca</button><button id="freezeBtn" class="button secondary" title="Vista limpia a pantalla completa"><span class="lock-icon">⛶</span> Congelar</button><button id="exportBtn" class="button accent">Exportar <span class="wide">PNG</span></button></div>
 </header>
+<button id="updateAvailable" class="button accent" type="button" title="Actualiza cuando termines de editar; se conserva tu biblioteca local" hidden>Actualizar Poseracto</button>
 <main id="workspace">
   <aside class="library panel" id="libraryPanel">
     <div class="panel-top"><div><p class="eyebrow">BIBLIOTECA</p><h2>Tus referencias</h2></div><button class="ico tablet-close" id="closeLibrary" aria-label="Plegar biblioteca">‹</button></div>
     <div class="tabs"><button class="active" data-library="rigs">Esqueletos</button><button data-library="poses">Poses</button></div>
     <div class="lib-toolbar"><div class="searchwrap"><span>⌕</span><input id="librarySearch" placeholder="Buscar…" aria-label="Buscar referencias"></div><button id="newItem" class="square accent" title="Crear nuevo" aria-label="Crear nuevo">+</button></div>
     <div id="libraryList" class="library-list"></div>
-    <div class="library-bottom"><button id="saveItem" class="button accent full">Guardar…</button><button id="transferBottom" class="button secondary full">Importar / exportar biblioteca</button><p class="mini muted">Guardado en este dispositivo</p></div>
+    <div class="library-bottom"><button id="saveItem" class="button accent full">Guardar…</button><button id="transferBottom" class="button secondary full">Importar / exportar biblioteca</button><p class="mini muted">Guardado en este dispositivo · <span id="releaseLabel"></span></p></div>
   </aside>
   <section class="stage" id="stage">
     <div class="viewport" id="viewport"><canvas id="scene" aria-label="Visor tridimensional de pose"></canvas><div id="fallback" hidden>Tu navegador necesita WebGL para mostrar el modelo 3D.</div></div>
@@ -118,8 +193,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=22"></script><script src="app.js?v=22"></script>
-<script src="gizmo.js?v=22"></script><script>
+<script src="engine.js?v=23"></script><script src="app.js?v=23"></script>
+<script src="gizmo.js?v=23"></script><script>
 (()=>{
  const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
  let frame
