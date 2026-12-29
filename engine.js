@@ -28,7 +28,8 @@ const FORM_PROFILES={
 function mannequinPalette(rig){
  const color=/^#[0-9a-f]{6}$/i.test(rig.color||"")?rig.color:"#ded9ce";
  const body=col(color);
- return {body,joint:V.mul(body,.80),detail:V.mul(body,.94)};
+ // Same pigment, distinct material value: rounded joints read separately from the limb forms.
+ return {body,joint:V.mul(body,.63),connector:V.mul(body,.74),detail:V.mul(body,.94)};
 }
 function jointSize(b){return Number.isFinite(b.jointScale)?clamp(b.jointScale,.75,1.65):1}
 function jointRadius(kind,width,depth,size=1){
@@ -56,17 +57,17 @@ render(rig,opts={}){this.last={rig,opts};const g=this.gl,l=this.loc;g.viewport(0
 drawBone(o,rig,opts){
 let b=o.bone,style=opts.style||"smooth",sel=opts.selected===b.id&&!opts.clean,scale=rig.scale||1,body=rig.width||1,thick=rig.muscle||1,len=V.len(V.sub(o.end,o.start)),width=b.width*scale*body*thick,depth=b.depth*scale*thick,axes=basisAlong(o.dir,o.rot);
 if(b.kind==="foot"){let x=M.apply(o.rot,[1,0,0]);x=V.norm(V.sub(x,V.mul(o.dir,V.dot(x,o.dir))));axes=[x,o.dir,V.norm(V.cross(x,o.dir))]}
-let [x,y,z]=axes;const world=[M.apply(o.rot,[1,0,0]),M.apply(o.rot,[0,1,0]),M.apply(o.rot,[0,0,1])],palette=mannequinPalette(rig),color=sel?V.mix(palette.body,[.74,.90,.38],.35):palette.body,detail=sel?V.mix(palette.detail,[.74,.90,.38],.35):palette.detail,joint=sel?V.mix(palette.joint,[.70,.88,.36],.48):palette.joint,jointScale=jointSize(b),radius=jointRadius(b.kind,width,depth,jointScale),place=(t,xx=0,zz=0)=>V.add(V.mix(o.start,o.end,t),V.add(V.mul(x,xx),V.mul(z,zz))),f=(t,sz,profile,xx=0,zz=0,c=color)=>this.form(place(t,xx,zz),axes,sz,c,profile),e=(t,sz,xx=0,zz=0,c=color)=>this.ellipsoid(place(t,xx,zz),axes,sz,c),j=(p,r,c=joint)=>this.ellipsoid(p,world,[r,r,r],c);
+let [x,y,z]=axes;const world=[M.apply(o.rot,[1,0,0]),M.apply(o.rot,[0,1,0]),M.apply(o.rot,[0,0,1])],palette=mannequinPalette(rig),color=sel?V.mix(palette.body,[.74,.90,.38],.35):palette.body,detail=sel?V.mix(palette.detail,[.74,.90,.38],.35):palette.detail,joint=sel?V.mix(palette.joint,[.70,.88,.36],.48):palette.joint,connector=sel?V.mix(palette.connector,[.74,.90,.38],.35):palette.connector,jointScale=jointSize(b),radius=jointRadius(b.kind,width,depth,jointScale),place=(t,xx=0,zz=0)=>V.add(V.mix(o.start,o.end,t),V.add(V.mul(x,xx),V.mul(z,zz))),f=(t,sz,profile,xx=0,zz=0,c=color)=>this.form(place(t,xx,zz),axes,sz,c,profile),e=(t,sz,xx=0,zz=0,c=color)=>this.ellipsoid(place(t,xx,zz),axes,sz,c),j=(p,r,c=joint)=>this.ellipsoid(p,world,[r,r,r],c);
 if(style==="skeleton"){const c=sel?[.79,.94,.44]:[.91,.88,.79];f(.5,[Math.max(.038,width*.20),len*.51,Math.max(.038,depth*.23)],"generic",0,0,c);j(o.start,Math.max(.045,radius?radius*.64:Math.min(width,depth)*.30),c);j(o.end,Math.max(.04,Math.min(width,depth)*.26),c);if(b.kind==="head")f(.5,[width*.77,len*.49,depth*.78],"head",0,0,c);if(b.kind==="chest")for(let i=0;i<4;i++)e(.17+i*.21,[width*(.58+i*.06),len*.085,depth*.72],0,0,c);return}
 switch(b.kind){
-case "pelvis":f(.49,[width,len*.56,depth],"pelvis");break;
+case "pelvis":f(.49,[width,len*.56,depth],"pelvis",0,0,connector);break;
 case "abdomen":f(.50,[width,len*.54,depth],"waist");break;
 case "chest":
  f(.48,[width,len*.54,depth],"torso");
  if(rig.bodyForm==="feminine"||rig.id==="curvy")for(let side of [-1,1])
   f(.59,[width*.45,len*.30,depth*.49],"bust",side*width*.43,depth*.65,color);
  break;
-case "neck":f(.48,[width,len*.56,depth],"neck");break;
+case "neck":f(.48,[width,len*.56,depth],"neck",0,0,connector);break;
 case "head":
  f(.51,[width,len*.53,depth],"head");
  for(let s of [-1,1])e(.49,[width*.19,len*.125,depth*.26],s*width*.94,-depth*.10,detail);
