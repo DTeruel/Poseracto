@@ -357,3 +357,30 @@ line(points,color,alpha=1){let c=this.ctx;c.save();c.strokeStyle="rgb("+color.ma
 render(rig,opts={}){this.last={rig,opts};this.cameraMatrix();const c=this.ctx,w=this.canvas.width,h=this.canvas.height;c.clearRect(0,0,w,h);if(!opts.transparent){c.fillStyle=opts.bg||"#262c34";c.fillRect(0,0,w,h)}let objs=computeRig(rig,opts.neutral===true);this.objects=objs;let floor=groundHeight(rig);this.shapes=[];if(opts.grid&&!opts.transparent){const axes=[[1,0,0],[0,1,0],[0,0,1]],bg=col(opts.bg||"#262c34");this.ellipsoid([0,floor-.02,.13],axes,[1.15*(rig.scale||1),.012,.65*(rig.scale||1)],[.015,.02,.025],.22,1);this.shapes.forEach(s=>this.paint(s));this.shapes=[];let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}this.line(pts,V.dot(bg,[.2126,.7152,.0722])>.6?[.35,.37,.38]:[.5,.57,.60],.19)}for(let o of objs)this.drawBone(o,rig,opts);this.shapes.sort((a,b)=>b.q[2]-a.q[2]);this.shapes.forEach(s=>this.paint(s));this.shapes=[]}
 }
 Object.setPrototypeOf(SoftwarePoseEngine.prototype,PoseEngine.prototype);
+
+
+// Fit built-in drawing poses to the current mannequin's actual surface, not
+// just its joint centres. This accommodates different heights and limb lengths.
+function settlePresetPose(rig,clearance=0){
+ let bottom=Infinity;
+ const measure={
+  software:false,
+  ellipsoid(center,axes,size){
+   bottom=Math.min(bottom,center[1]-Math.hypot(...axes.map((axis,i)=>axis[1]*size[i])));
+  },
+  form(center,axes,size,color,profile){
+   const y=axes.map((axis,i)=>axis[1]*size[i]);
+   for(let i=0;i<=18;i++)for(let j=0;j<36;j++){
+    const pt=formPoint(profile,i*Math.PI/18,j*Math.PI/18);
+    bottom=Math.min(bottom,center[1]+V.dot(y,pt));
+   }
+  }
+ };
+ for(const o of computeRig(rig))PoseEngine.prototype.drawBone.call(measure,o,rig,{style:"smooth",clean:true});
+ const scale=rig.scale||1;
+ if(Number.isFinite(bottom)){
+  const offset=poseOffset(rig).slice();
+  offset[1]=clamp(offset[1]+(groundHeight(rig)+scale*(.012+clearance)-bottom)/scale,-20,20);
+  rig.poseOffset=offset;
+ }
+}

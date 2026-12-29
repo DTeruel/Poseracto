@@ -119,7 +119,18 @@ const posePresets=[
 {id:"contrapposto",name:"Contrapposto",desc:"Peso sobre una pierna",map:{pelvis:[0,0,4],abdomen:[0,0,-8],chest:[0,-10,5],head:[0,13,-4],upperarmL:[-6,0,4],upperarmR:[4,0,-5],forearmL:[-16,0,2],thighL:[-10,0,5],shinL:[14,0,0],thighR:[2,0,-8],shinR:[-3,0,0]}},
 {id:"action",name:"Carrera",desc:"Movimiento · zancada",map:{pelvis:[12,-12,0],chest:[6,27,0],head:[-15,-12,0],upperarmL:[-52,6,8],forearmL:[-80,8,7],upperarmR:[32,0,-7],forearmR:[-76,0,-6],thighL:[19,0,-3],shinL:[57,0,0],thighR:[-68,0,3],shinR:[49,0,0]}},
 {id:"fight",name:"Guardia",desc:"Acción · combate",map:{pelvis:[0,18,0],abdomen:[6,0,0],chest:[3,-20,0],upperarmL:[-48,15,8],forearmL:[-99,13,6],upperarmR:[-36,-15,-9],forearmR:[-113,-13,-6],thighL:[-25,0,-12],shinL:[32,0,0],thighR:[-12,0,12],shinR:[24,0,0]}},
-{id:"sit",name:"Sentado",desc:"Descanso · piernas flexionadas",map:{thighL:[-89,0,4],thighR:[-89,0,-4],shinL:[90,0,0],shinR:[90,0,0],upperarmL:[-12,0,11],forearmL:[-72,14,0],upperarmR:[-12,0,-11],forearmR:[-72,-14,0]}}
+{id:"sit",name:"Sentado",desc:"Descanso · piernas flexionadas",map:{thighL:[-89,0,4],thighR:[-89,0,-4],shinL:[90,0,0],shinR:[90,0,0],upperarmL:[-12,0,11],forearmL:[-72,14,0],upperarmR:[-12,0,-11],forearmR:[-72,-14,0]}},
+// Ten original reference poses, baked from articulated 3D joint directions.
+{"id":"leap","name":"Salto dinámico","desc":"Acción · salto en suspensión","map":{"pelvis":[-12,-12,-6],"abdomen":[3.3,10.6,-1.9],"chest":[-5,7.2,-1],"neck":[7.2,3.1,8.9],"head":[0.8,2.5,7],"upperarmL":[-23.3,-15.4,-99.1],"forearmL":[-13.9,-1.7,-25.2],"handL":[-5.4,0.2,-4.6],"thighL":[-36.7,1.9,-6.9],"shinL":[60.5,6.8,-7.7],"footL":[27,1.9,19.3],"upperarmR":[19.9,-17.6,115.4],"forearmR":[-7.9,2.3,43.4],"handR":[0,0,1.1],"thighR":[82.1,0.9,11.6],"shinR":[25.9,-1,0.4],"footR":[-19.7,1.3,-29.4]},"previewYaw":0.65,"groundClearance":0.65,"rootOffset":[0,0.324,0],"rootReference":2.22},
+{"id":"squat","name":"Sentadilla","desc":"Ejercicio · flexión profunda","map":{"pelvis":[20,0,0],"abdomen":[12,0,0],"chest":[-8,0,0],"neck":[-24,0,0],"head":[0,0,0],"upperarmL":[-91.4,2,-30.6],"forearmL":[-24.1,1.4,-5],"handL":[1.7,-0.1,-4.1],"thighL":[-85.3,-13.7,-27.4],"shinL":[84.1,-27.2,34.1],"footL":[-32.5,-35.3,10.5],"upperarmR":[-91.4,-2,30.6],"forearmR":[-24.1,-1.4,5],"handR":[1.7,0.1,4.1],"thighR":[-85.3,13.7,27.4],"shinR":[84.1,27.2,-34.1],"footR":[-32.5,35.3,-10.5]},"previewYaw":0.78,"groundClearance":0,"rootOffset":[0,-0.968,0],"rootReference":2.22},
+{"id":"kneel","name":"Rodilla en tierra","desc":"Gestual · postura de descanso","map":{"pelvis":[-3,-8,0],"abdomen":[12.5,-1.2,3.9],"chest":[0.4,-5.6,-3.1],"neck":[-5,-3.9,0.7],"head":[-0.2,-0.4,-3.8],"upperarmL":[-32.5,10.9,3.8],"forearmL":[-22.4,7.3,24.1],"handL":[-23.5,0.3,-7.9],"thighL":[-82.3,6.4,-5.3],"shinL":[85.5,-6.3,10.8],"footL":[-1.8,-17.3,-1.2],"upperarmR":[-6.8,-1.8,3.3],"forearmR":[-12.1,-2.8,-14.7],"handR":[-5,0,8.6],"thighR":[12.9,1.1,3.1],"shinR":[78.9,1,-5.2],"footR":[91.1,2,-4.8]},"previewYaw":0.72,"groundClearance":0,"rootOffset":[0,-1.028,0],"rootReference":2.22},
+{"id":"lunge","name":"Estocada","desc":"Acción · esgrima sin arma","map":{"pelvis":[5,27,-4],"abdomen":[0,5,-0.4],"chest":[3.4,10.9,-1.8],"neck":[-8.1,-34.1,9.1],"head":[-4.1,-9.9,0.7],"upperarmL":[-47.1,-10.6,-56.5],"forearmL":[-6.2,-0.2,-15.6],"handL":[-2.7,0.2,-0.1],"thighL":[-44.5,-5,-24.9],"shinL":[43.8,-12.9,35.4],"footL":[-14,-41,2.1],"upperarmR":[3.8,-1.4,72],"forearmR":[8.6,-3.3,53.9],"handR":[10.9,0.1,8.7],"thighR":[19.5,-3.5,32.5],"shinR":[-5.8,-0.1,-6.2],"footR":[-21,16,-30.3]},"previewYaw":0.85,"groundClearance":0,"rootOffset":[0,-0.442,0],"rootReference":2.22},
+{"id":"arabesque","name":"Arabesco","desc":"Danza · extensión y equilibrio","map":{"pelvis":[12,-8,0],"abdomen":[4.6,-1.6,-2.7],"chest":[2.1,-5.5,2.7],"neck":[-21.3,3.8,1.8],"head":[1,0,0],"upperarmL":[-118.4,15,-23.6],"forearmL":[-1.7,0.1,-5],"handL":[0.2,0,0.1],"thighL":[-14,2,3.3],"shinL":[2.2,0.2,-4.5],"footL":[-0.1,0.7,0.9],"upperarmR":[40.3,-10.5,60.7],"forearmR":[0.7,0,13],"handR":[4.5,0.2,3.6],"thighR":[87.9,11.9,0.3],"shinR":[-0.6,0.1,7.1],"footR":[100.9,-2.2,-3.1]},"previewYaw":1.04,"groundClearance":0,"rootOffset":[0,-0.006,0],"rootReference":2.22},
+{"id":"tree","name":"Equilibrio en un pie","desc":"Yoga · postura del árbol","map":{"pelvis":[0,0,-4],"abdomen":[0,0,7],"chest":[0,0,-3],"neck":[0,0,0],"head":[0,0,0],"upperarmL":[-2.7,-3.1,-130.1],"forearmL":[-5.6,-5.7,-102.8],"handL":[3.7,-0.9,18.9],"thighL":[0,0,16.1],"shinL":[0,0,-12.1],"footL":[0,-5,0],"upperarmR":[-2.7,3.1,130.1],"forearmR":[-5.6,5.7,102.8],"handR":[3.7,0.9,-18.9],"thighR":[-6,1.4,39.2],"shinR":[-0.2,-0.4,-125.1],"footR":[95.5,3.3,78]},"previewYaw":0.25,"groundClearance":0,"rootOffset":[0,-0.028,0],"rootReference":2.22},
+{"id":"throw","name":"Lanzamiento","desc":"Deporte · impulso y torsión","map":{"pelvis":[-3,22,1],"abdomen":[-1.2,21.5,-5.9],"chest":[-3.9,10.9,1.6],"neck":[10,-37.5,0.4],"head":[-2,-11,0.6],"upperarmL":[-27.7,-10,-71.7],"forearmL":[-17.5,0.5,-8.1],"handL":[-3.1,0.1,-6.6],"thighL":[-33.4,-1.7,-18.2],"shinL":[40.2,-5.6,19.2],"footL":[-5.6,-34.1,1.5],"upperarmR":[-34.5,19.8,91.3],"forearmR":[5.9,-3.8,76.8],"handR":[-8,0,9],"thighR":[9.9,-0.7,20.2],"shinR":[25.1,-3.3,10.5],"footR":[-11,-5.8,-32.9]},"previewYaw":0.68,"groundClearance":0,"rootOffset":[0,-0.301,0],"rootReference":2.22},
+{"id":"floorSit","name":"Sentado en el suelo","desc":"Descanso · una rodilla levantada","map":{"pelvis":[-12,-8,-6],"abdomen":[-0.6,-1.6,2.7],"chest":[2,-2.9,-0.7],"neck":[20.4,3.5,7.8],"head":[-1.1,-0.2,-1],"upperarmL":[-14.5,4.6,2.4],"forearmL":[-45.9,14.1,21],"handL":[0.3,0,-7],"thighL":[-108.5,-7.7,-18.2],"shinL":[66,-19.1,33],"footL":[44.3,-30.5,-2.6],"upperarmR":[33.6,4.1,18.9],"forearmR":[17,3.1,-8.9],"handR":[47.3,4.2,-0.3],"thighR":[-72.3,7.6,23.1],"shinR":[1.4,-0.1,3.8],"footR":[39.5,14.9,0.6]},"previewYaw":0.72,"groundClearance":0,"rootOffset":[0,-2.046,0],"rootReference":2.22},
+{"id":"crawl","name":"A cuatro patas","desc":"Suelo · manos y rodillas","map":{"pelvis":[72,0,0],"abdomen":[0,0,0],"chest":[3,0,0],"neck":[-45,0,0],"head":[-18,0,0],"upperarmL":[-82.4,9.9,-21.2],"forearmL":[10.4,-1.1,0.5],"handL":[-80.8,-15.6,-27.5],"thighL":[-76,1.4,-10.9],"shinL":[89.3,-7.2,11.3],"footL":[92.5,-9.9,3.8],"upperarmR":[-82.4,-9.9,21.2],"forearmR":[10.4,1.1,-0.5],"handR":[-80.8,15.6,27.5],"thighR":[-76,-1.4,10.9],"shinR":[89.3,7.2,-11.3],"footR":[92.5,9.9,-3.8]},"previewYaw":0.96,"groundClearance":0,"rootOffset":[0,-0.924,0],"rootReference":2.22},
+{"id":"hero","name":"Manos en las caderas","desc":"Expresión · postura desafiante","map":{"pelvis":[0,-8,-3],"abdomen":[1.8,5,6],"chest":[-6,5.9,-1.1],"neck":[6.4,-11.4,-7.1],"head":[-1.2,-3,-0.9],"upperarmL":[10.5,-0.5,-27.6],"forearmL":[-11.9,11.6,77.2],"handL":[6.1,0.7,-22.6],"thighL":[-4.3,0.3,-3.5],"shinL":[4.1,0.1,-0.1],"footL":[0.6,-7.4,6.5],"upperarmR":[6.7,0.5,23.8],"forearmR":[-6.9,-6.9,-78.8],"handR":[4.4,-0.5,23.1],"thighR":[5.2,0.1,10],"shinR":[-4.1,0.1,-0.5],"footR":[-0.7,25.6,-6.8]},"previewYaw":0.38,"groundClearance":0,"rootOffset":[0,-0.03,0],"rootReference":2.22}
 ];
 let stored;try{stored=JSON.parse(localStorage.getItem(key)||"null")}catch{}
 let state={rig:clone(stored?.rig||presets[0]),rigs:stored?.rigs||[],poses:stored?.poses||[],scenes:stored?.scenes||[],sceneId:stored?.sceneId||"",selected:stored?.selected||"chest",mode:stored?.mode==="rig"||!stored?"rig":"pose",style:stored?.style==="skeleton"?"skeleton":"smooth",bg:stored?.bg||"#262c34",grid:stored?.grid??true,library:stored?.mode==="rig"||!stored?"rigs":stored?.library==="scenes"?"scenes":"poses",poseId:stored?.poseId||"neutral",tool:"select",ik:stored?.ik!==false,autoBoneShape:stored?.autoBoneShape!==false,frozen:false};
@@ -169,7 +180,35 @@ function switchWorkspace(mode){
 $$("[data-workspace]").forEach(b=>b.onclick=()=>switchWorkspace(b.dataset.workspace));
 function rigItems(){return [...presets,...state.rigs]}
 function poseItems(){return [...posePresets,...state.poses]}
+// Render a miniature from the pose's real 3D joint locations, rather than a
+// generic icon. A different viewing angle keeps each silhouette readable.
+const poseThumbCache=new Map();
+function poseThumb(item){
+ if(poseThumbCache.has(item.id))return poseThumbCache.get(item.id);
+ const rig=clone(presets[0]);
+ rig.bones.forEach(b=>b.rot=clone(item.map?.[b.id]||[0,0,0]));
+ const yaw=item.previewYaw??(item.id==="action"?.84:item.id==="sit"?.72:.35),pitch=.10;
+ const right=[Math.cos(yaw),0,-Math.sin(yaw)],up=[-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),-Math.cos(yaw)*Math.sin(pitch)],eye=V.cross(right,up);
+ const project=p=>[V.dot(p,right),-V.dot(p,up),V.dot(p,eye)];
+ const parts=computeRig(rig).map(o=>{
+  const b=o.bone,body=["pelvis","abdomen","chest","head"].includes(b.kind);
+  const a=project(V.mix(o.start,o.end,b.kind==="head"?.26:body?.13:.10)),z=project(V.mix(o.start,o.end,b.kind==="head"?.74:body?.87:.90));
+  const radius=b.width*(b.kind==="head"?.97:body?.89:.73);
+  return {a,z,radius,depth:(a[2]+z[2])/2};
+ });
+ const x0=Math.min(...parts.map(p=>Math.min(p.a[0],p.z[0])-p.radius)),x1=Math.max(...parts.map(p=>Math.max(p.a[0],p.z[0])+p.radius));
+ const y0=Math.min(...parts.map(p=>Math.min(p.a[1],p.z[1])-p.radius)),y1=Math.max(...parts.map(p=>Math.max(p.a[1],p.z[1])+p.radius));
+ const s=Math.min(32/(x1-x0||1),44/(y1-y0||1)),ox=18-(x0+x1)*s/2,oy=24-(y0+y1)*s/2;
+ const xy=p=>(p[0]*s+ox).toFixed(2)+" "+(p[1]*s+oy).toFixed(2);
+ let svg='<svg viewBox="0 0 36 48" aria-hidden="true"><g fill="none" stroke-linecap="round">';
+ for(const p of parts.sort((a,b)=>a.depth-b.depth)){
+  const path='M'+xy(p.a)+' L'+xy(p.z),w=Math.max(1.3,p.radius*2*s);
+  svg+='<path d="'+path+'" stroke="#2e373f" stroke-width="'+(w+1.05).toFixed(2)+'"/><path d="'+path+'" stroke="#c8d0ca" stroke-width="'+w.toFixed(2)+'"/>';
+ }
+ svg+='</g></svg>';poseThumbCache.set(item.id,svg);return svg
+}
 function thumb(item,isPose){
+ if(isPose&&posePresets.includes(item))return poseThumb(item);
  if(!isPose&&["dog","horse","giraffe","spider"].includes(item.creature)){
  const shapes={
   dog:'<path d="M5 22Q14 17 25 21L29 16 32 17 34 22 31 25 26 25 24 30 10 30 7 28Z" fill="#b8c2bd" stroke="none"/><path d="M10 28L9 39 M15 28L16 39 M23 28L22 39 M26 26L27 39 M6 23L2 17" stroke-width="2.7"/><path d="M28 17L29 24" stroke-width="3"/>',
@@ -217,6 +256,7 @@ function applyPose(item,skip=[]){
  const signature=item.skeleton||(item.rig?rigSignature(item.rig):null),included=signature?new Set(signature.map(b=>b.id)):null;for(const b of state.rig.bones)if(!excluded.has(b.id)&&(!included||included.has(b.id)))b.rot=clone(Object.hasOwn(item.map||{},b.id)?item.map[b.id]:[0,0,0]);
  const r=Number.isFinite(item.rootReference)&&item.rootReference>0?state.rig.rootHeight/item.rootReference:1;
  state.rig.poseOffset=Array.isArray(item.rootOffset)&&item.rootOffset.length===3&&item.rootOffset.every(Number.isFinite)?item.rootOffset.map(v=>clamp(v*r,-20,20)):[0,0,0];
+ if(!skip.length&&Number.isFinite(item.groundClearance)&&item.groundClearance>=0&&item.groundClearance<=3)settlePresetPose(state.rig,item.groundClearance);
  state.poseId=item.id;state.sceneId=""
 }
 function finishLoad(message){updateAll();persist();if(isDrawer())closePanels();notify(message)}
