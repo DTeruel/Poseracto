@@ -36,7 +36,7 @@ formMesh(profile){if(this.meshes[profile])return this.meshes[profile];let g=this
 form(center,axes,size,color,profile){let old=this.mesh;this.mesh=this.formMesh(profile);this.bindMesh();this.ellipsoid(center,axes,size,color);this.mesh=old;this.bindMesh()}
 resize(w,h){if(w&&h){this.canvas.width=w;this.canvas.height=h;return}const el=this.canvas.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);let x=Math.max(1,Math.round(el.width*d)),y=Math.max(1,Math.round(el.height*d));if(this.canvas.width!==x||this.canvas.height!==y){this.canvas.width=x;this.canvas.height=y}}
 resetCamera(rig){const pts=computeRig(rig).flatMap(o=>[o.start,o.end]);const min=[0,1,2].map(i=>Math.min(...pts.map(p=>p[i]))),max=[0,1,2].map(i=>Math.max(...pts.map(p=>p[i])));const center=V.mix(min,max,.5),height=Math.max(max[1]-min[1],max[0]-min[0],max[2]-min[2]);this.cam.target=center;const aspect=Math.max(.15,this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight));const framing=Math.max(1,.72/aspect);const factor=this.cam.projection==="ortho"?1:Math.tan(Math.PI/8)/Math.tan(cameraFov(this.cam.fov)*Math.PI/360);this.cam.distance=Math.max(.75,Math.max(3,height*1.94)*factor*framing);this.cam.yaw=.20;this.cam.pitch=.06;this.baseDistance=this.cam.distance}
-cameraMatrix(){const c=this.cam,eye=V.add(c.target,[Math.sin(c.yaw)*Math.cos(c.pitch)*c.distance,Math.sin(c.pitch)*c.distance,Math.cos(c.yaw)*Math.cos(c.pitch)*c.distance]);this.eye=eye;let aspect=this.canvas.width/Math.max(1,this.canvas.height);let fov=cameraFov(c.fov)*Math.PI/180;const view=lookAt(eye,c.target);let projection=c.projection==="ortho"?ortho(c.distance*.77*aspect,c.distance*.77,.05,160):persp(fov,aspect,.05,160);this.vp=mat4mult(projection,view)}
+cameraMatrix(){const c=this.cam,eye=V.add(c.target,[Math.sin(c.yaw)*Math.cos(c.pitch)*c.distance,Math.sin(c.pitch)*c.distance,Math.cos(c.yaw)*Math.cos(c.pitch)*c.distance]);this.eye=eye;let aspect=this.canvas.width/Math.max(1,this.canvas.height);let fov=cameraFov(c.fov)*Math.PI/180;const view=lookAt(eye,c.target);const far=Math.max(160,c.distance+100);let projection=c.projection==="ortho"?ortho(c.distance*.77*aspect,c.distance*.77,.05,far):persp(fov,aspect,.05,far);this.vp=mat4mult(projection,view)}
 bindMesh(){let g=this.gl,l=this.loc;g.bindBuffer(g.ARRAY_BUFFER,this.mesh.vb);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,this.mesh.ib);g.enableVertexAttribArray(l.aPos);g.enableVertexAttribArray(l.aNormal);g.vertexAttribPointer(l.aPos,3,g.FLOAT,false,24,0);g.vertexAttribPointer(l.aNormal,3,g.FLOAT,false,24,12)}
 ellipsoid(center,axes,size,color,alpha=1,flat=0){const g=this.gl,l=this.loc,[x,y,z]=axes;let [a,b,c]=size.map(n=>Math.max(.006,n));const model=[...V.mul(x,a),0,...V.mul(y,b),0,...V.mul(z,c),0,...center,1],normal=[...V.mul(x,1/a),...V.mul(y,1/b),...V.mul(z,1/c)];g.uniformMatrix4fv(l.uModel,false,new Float32Array(model));g.uniformMatrix3fv(l.uNormal,false,new Float32Array(normal));g.uniform3fv(l.uColor,color);g.uniform1f(l.uAlpha,alpha);g.uniform1f(l.uFlat,flat);g.drawElements(g.TRIANGLES,this.mesh.count,g.UNSIGNED_SHORT,0)}
 line(points, color,alpha=1){let g=this.gl,l=this.loc;g.bindBuffer(g.ARRAY_BUFFER,this.lineBuffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array(points.flat()),g.DYNAMIC_DRAW);g.enableVertexAttribArray(l.aPos);g.vertexAttribPointer(l.aPos,3,g.FLOAT,false,0,0);g.disableVertexAttribArray(l.aNormal);g.vertexAttrib3f(l.aNormal,0,1,0);g.uniformMatrix4fv(l.uModel,false,new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]));g.uniformMatrix3fv(l.uNormal,false,new Float32Array(M.id()));g.uniform3fv(l.uColor,color);g.uniform1f(l.uAlpha,alpha);g.uniform1f(l.uFlat,1);g.drawArrays(g.LINES,0,points.length);this.bindMesh()}
@@ -65,9 +65,29 @@ if(sel&&opts.handles){j(o.start,Math.min(width,depth)*.34,[.73,.92,.28]);j(o.end
 project(p){let a=transform4(this.vp,[...p,1]);if(a[3]<=0)return null;return [(a[0]/a[3]*.5+.5)*this.canvas.clientWidth,(-a[1]/a[3]*.5+.5)*this.canvas.clientHeight,a[2]/a[3]]}
 pick(x,y){let best=null;for(let o of this.objects){let a=this.project(o.start),b=this.project(o.end);if(!a||!b)continue;let dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1),d=Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t);let p=this.project(V.add(V.mix(o.start,o.end,.5),V.mul(basisAlong(o.dir,o.rot)[0],o.bone.width*(this.last?.rig.scale||1)*(this.last?.rig.width||1)))),m=this.project(V.mix(o.start,o.end,.5));let radius=p&&m?Math.hypot(p[0]-m[0],p[1]-m[1]):14;let threshold=Math.max(18,radius+8);if(d<threshold){let score=d/threshold+(a[2]+b[2])*.1;if(!best||score<best.score)best={id:o.bone.id,score}}}return best?.id||null}
 orbit(dx,dy){this.cam.yaw-=dx*.009;this.cam.pitch=clamp(this.cam.pitch+dy*.009,-1.47,1.47)}
+// Keep the target plane at the same apparent scale when changing focal length.
+setFov(value){
+ const c=this.cam,next=cameraFov(value),prev=cameraFov(c.fov);
+ if(c.projection==="persp"&&next!==prev){
+  const factor=Math.tan(prev*Math.PI/360)/Math.tan(next*Math.PI/360);
+  c.distance*=factor;
+  if(Number.isFinite(this.baseDistance))this.baseDistance*=factor;
+ }
+ c.fov=next;
+}
+setProjection(projection){
+ const c=this.cam;
+ if(!["persp","ortho"].includes(projection)||projection===c.projection)return;
+ const span=this.viewSpan();
+ const oldDistance=c.distance;
+ c.projection=projection;
+ const unitSpan=this.viewSpan(1);
+ c.distance=span/unitSpan;
+ if(Number.isFinite(this.baseDistance)&&oldDistance>0)this.baseDistance*=c.distance/oldDistance;
+}
 viewSpan(distance=this.cam.distance){return this.cam.projection==="ortho"?distance*.77:2*distance*Math.tan(cameraFov(this.cam.fov)*Math.PI/360)}
 pan(dx,dy){let right=[Math.cos(this.cam.yaw),0,-Math.sin(this.cam.yaw)],up=V.norm(V.cross(V.norm(V.sub(this.eye,this.cam.target)),right));let s=this.viewSpan()/Math.max(1,this.canvas.clientHeight);this.cam.target=V.add(this.cam.target,V.add(V.mul(right,-dx*s),V.mul(up,dy*s)))}
-zoom(f){this.cam.distance=clamp(this.cam.distance*f,.75,Math.max(45,this.baseDistance||45))}
+zoom(f){const factor=2*Math.tan(Math.PI/8)/this.viewSpan(1);this.cam.distance=clamp(this.cam.distance*f,.75*factor,Math.max(45*factor,this.baseDistance||0))}
 }
 /* Software path: project the same 3D ellipsoids to their screen-space
    conics. This fallback preserves the full rig, camera, editing and export. */
