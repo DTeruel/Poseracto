@@ -87,7 +87,7 @@ window.boneHandles={
  adjust(handle,orig,delta){
  let {b,k,i,d,type,parent}=handle,t=V.dot(delta,d)
  if(type==="rotate"){b[k]??=[0,0,0];b[k][i]=Math.round(((orig[k]?.[i]||0)+t*.85+180)%360+360)%360-180}
-else if(type==="move"){let u=M.apply(parent,axes[i]);u[0]*=state.rig.width;let len=Math.max(.35,V.len(plane(u)));b.offset[i]=clamp(orig.offset[i]+t*engine.cam.distance*.82/(canvas.clientHeight*state.rig.scale*len),-2.5,2.5)}
+else if(type==="move"){let u=M.apply(parent,axes[i]);u[0]*=state.rig.width;let len=Math.max(.35,V.len(plane(u)));b.offset[i]=clamp(orig.offset[i]+t*(engine.viewSpan?.()??engine.cam.distance*.82)/(canvas.clientHeight*state.rig.scale*len),-2.5,2.5)}
 else ["width","length","depth"].forEach((key,j)=>{if(type==="uniform"||i===j)b[key]=clamp(orig[key]*Math.exp(t*.009),j===1?.06:.02,j===1?3.8:1.5)})
 $("#selectedTag").lastElementChild.textContent=b.name+" · "+({rotate:"Girar",move:"Mover",scale:"Escalar",uniform:"Escala uniforme"})[type]+(type==="uniform"?"":" "+"XYZ"[i]);changed()
 }}
