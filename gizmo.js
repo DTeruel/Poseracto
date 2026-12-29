@@ -7,22 +7,61 @@ function line(c,p,color,w){c.beginPath();p.forEach(([x,y])=>c.lineTo(x,y));c.str
 function dot(c,p,r,color,label="",square=false){c.beginPath();if(square)c.roundRect(p[0]-r,p[1]-r,2*r,2*r,3);else c.arc(...p,r,0,7);c.fillStyle=color;c.fill();c.strokeStyle="#121923bb";c.lineWidth=1.4;c.stroke();c.fillStyle="#101824";c.font="bold 12px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(label,...p)}
 function plane(v){let {yaw:a,pitch:b}=engine.cam;return [V.dot(v,[Math.cos(a),0,-Math.sin(a)]),V.dot(v,[Math.sin(a)*Math.sin(b),-Math.cos(b),Math.cos(a)*Math.sin(b)])]}
 function spread(v,i){let d=plane(v);return V.len(d)<.42?[[.76,.65],[-.65,-.76],[-.72,.69]][i]:V.norm(d)}
+const bar=document.createElement("div"),css=document.createElement("style")
+bar.id="transforms";bar.setAttribute("role","group");bar.setAttribute("aria-label","Modificadores visibles")
+css.textContent=`
+#transforms{display:flex;padding:4px;gap:4px;border:1px solid #53607088;border-radius:12px;background:#141a22f2;box-shadow:0 4px 15px #0003}
+#transforms button{display:flex;align-items:center;justify-content:center;gap:6px;color:#b9c3cf;height:44px;min-width:48px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600}
+#transforms button[aria-pressed=true]{color:#d1f45f;background:#343f31;box-shadow:inset 0 0 0 1px #bde84b55}
+#transforms button b{font:22px Arial}
+.stage-bottom{container-type:inline-size}
+.stage-bottom:has(#transforms) .stage-status{display:none}
+#selectedTag{bottom:80px}
+#proj{background:#161c2580;border:none;font-size:12px;height:34px;width:78px;border-radius:12px}
+#nav3{height:108px;width:108px}
+.view-controls{gap:0}
+@container(max-width:470px){#transforms button span{display:none}#transforms button{padding:0 6px;min-width:44px}.zoom{gap:0}}
+@container(max-width:290px){.zoom span{display:none}}
+`
+document.head.append(css);$(".stage-bottom").prepend(bar)
+let flags=7
+try{let v=Number(localStorage.getItem("poseracto-gizmo"));if(Number.isInteger(v)&&v>0&&v<=7)flags=v}catch{}
+function refresh(){[...bar.children].forEach((el,i)=>el.setAttribute("aria-pressed",String(Boolean(flags&(1<<i)))))}
+;["Mover","Rotar","Escalar"].forEach((label,i)=>{
+let b=document.createElement("button");b.title=label;b.setAttribute("aria-label",label);b.innerHTML="<b aria-hidden='true'>"+["✥","⟳","⤢"][i]+"</b><span>"+label+"</span>"
+b.onclick=()=>{let mask=1<<i;if(flags===mask){notify("Activa otro modificador antes de ocultar este.");return}
+flags^=mask;try{localStorage.setItem("poseracto-gizmo",String(flags))}catch{}refresh();setTool("select");requestRender()};bar.append(b)})
+refresh()
+canvas.addEventListener("pointerdown",e=>{if(state.tool==="select"&&!(flags&2)&&!e.defaultPrevented&&engine&&!state.frozen&&pointers.size===0){let id=engine.pick(...local(e));if(id&&!hits.some(h=>V.len(V.sub(h.pt,local(e)))<h.rad)){selectBone(id);e.preventDefault()}}},true)
 window.drawWidgets=()=>{
 if(state.frozen)return
 let c=ctx(nav),r=nav.clientWidth/2,o=[r,r];views=[]
-dot(c,o,r-1,"#141b2488")
-axes.forEach((v,i)=>{let d=spread(v,i);for(let sign of [-1,1]){
-let p=V.add(o,V.mul(d,sign*(r-15)));line(c,[o,p],colors[i],2);views.push({p,i,sign})}})
-for(let {p,i,sign} of views)dot(c,p,sign>0?13:10,sign>0?colors[i]:"#bac5d2",(sign<0?"−":"")+"XYZ"[i])
-dot(c,o,10,"#f1f5fa","",true)
-$("#proj").textContent=engine.cam.projection==="ortho"?"Ortográfica":"Perspectiva"
+let angles=axes.map(v=>Math.atan2(...plane(v).reverse()))
+let order=[0,1,2].sort((a,b)=>V.len(plane(axes[b]))-V.len(plane(axes[a])))
+let used=[]
+for(let i of order){
+let a=angles[i],gap=t=>Math.min(...used.map(u=>Math.acos(Math.min(1,Math.abs(Math.cos(t-u))))))
+if(gap(a)<.75||V.len(plane(axes[i]))<.25){
+let list=Array.from({length:72},(_,k)=>k*Math.PI/36)
+a=list.sort((x,y)=>(gap(y)+.18*Math.cos(y-angles[i]))-(gap(x)+.18*Math.cos(x-angles[i])))[0]}
+used.push(a)
+for(let sign of [-1,1]){
+let d=[sign*Math.cos(a),sign*Math.sin(a)],n=[-d[1],d[0]],at=(x,y=0)=>V.add(o,V.add(V.mul(d,x),V.mul(n,y)))
+views.push({p:at(33),i,sign})
+let color=sign>0?colors[i]:"#98a4b3"
+c.beginPath();c.moveTo(...at(41));c.lineTo(...at(17,7));c.lineTo(...at(17,-7));c.closePath();c.fillStyle=color;c.fill()
+if(sign>0){c.fillStyle=color;c.font="bold 12px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText("XYZ"[i],...at(48))}
+}}
+for(let [color,points] of [["#f3f6fa",[[0,-14],[13,-7],[0,0],[-13,-7]]],["#a2b0c1",[[-13,-7],[0,0],[0,14],[-13,7]]],["#cbd5e1",[[0,0],[13,-7],[13,7],[0,14]]]]){
+c.beginPath();points.forEach(v=>c.lineTo(...V.add(o,v)));c.fillStyle=color;c.fill()}
+$("#proj").textContent=engine.cam.projection==="ortho"?"Orto":"Persp"
 c=ctx(overlay);hits=[]
 let b=currentBone(),obj=engine.objects.find(t=>t.bone===b);if(!obj||state.tool!=="select")return
 let p=engine.project(obj.start);if(!p)return;p=p.slice(0,2)
 let parent=engine.objects.find(t=>t.bone.id===b.parent)?.rot||M.id(),k=state.mode==="rig"?"rest":"rot",size=Math.min(88,overlay.clientWidth*.19,overlay.clientHeight*.18)
 let add=(pt,type,i,d,rad)=>hits.push({pt,type,i,d,rad,k,b,parent})
 c.shadowBlur=3;c.shadowColor="#111a"
-for(let i=0;i<3;i++){
+if(flags&2)for(let i=0;i<3;i++){
 let ring=[],radius=size*(.52+i*.135)
 for(let t=0;t<=100;t++){
 let a=t*Math.PI/50,u=plane(M.apply(obj.rot,V.add(V.mul(axes[(i+1)%3],Math.cos(a)),V.mul(axes[(i+2)%3],Math.sin(a)))))
@@ -33,17 +72,18 @@ for(let j=1;j<ring.length-1;j++)add(ring[j],"rotate",i,V.norm(V.sub(ring[j+1],ri
 }
 for(let i=0;i<3;i++){
 let d=spread(M.apply(parent,axes[i]),i),n=[-d[1],d[0]],at=(s)=>V.add(p,V.mul(d,size*s)),tip=at(1.19),box=at(-1.04)
-line(c,[box,at(1.1)],colors[i],2.4)
+if(flags&1){line(c,[p,at(1.1)],colors[i],2.4)
 let base=at(.97);c.beginPath();c.moveTo(...tip);for(let s of [-1,1])c.lineTo(...V.add(base,V.mul(n,8*s)));c.closePath();c.fillStyle=colors[i];c.fill()
-dot(c,box,8,colors[i],"",true);add(box,"scale",i,V.mul(d,-1),17);add(at(1.08),"move",i,d,18)
+add(at(1.08),"move",i,d,18)}
+if(flags&4){line(c,[p,box],colors[i],2.4);dot(c,box,8,colors[i],"",true);add(box,"scale",i,V.mul(d,-1),17)}
 }
-dot(c,p,7,"#fff","",true);add(p,"uniform",0,[.707,-.707],12)
+if(flags&4){dot(c,p,7,"#fff","",true);add(p,"uniform",0,[.707,-.707],12)}
 }
 $("#proj").onclick=()=>{$("#projection").value=engine.cam.projection==="persp"?"ortho":"persp";$("#projection").onchange()}
 function pos(el,e){let r=el.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 nav.onpointerdown=e=>{if(!engine)return;nav.setPointerCapture(e.pointerId);spin={p:pos(nav,e),a:engine.cam.yaw,b:engine.cam.pitch}}
 nav.onpointermove=e=>{if(!spin)return;let [x,y]=V.sub(pos(nav,e),spin.p);engine.cam.yaw=spin.a-x*.022;engine.cam.pitch=clamp(spin.b+y*.022,-1.5707,1.5707);requestRender()}
-nav.onpointerup=e=>{if(!spin)return;let p=pos(nav,e);if(V.len(V.sub(p,spin.p))<6){let v=views.find(t=>V.len(V.sub(t.p,p))<17);if(v){let {i,sign:s}=v;engine.cam.yaw=i===0?s*Math.PI/2:i===2&&s<0?Math.PI:0;engine.cam.pitch=i===1?s*1.5707:0;notify((s>0?["Derecha","Superior","Frontal"]:["Izquierda","Inferior","Trasera"])[i])}else $("#proj").click();requestRender()}spin=null}
+nav.onpointerup=e=>{if(!spin)return;let p=pos(nav,e);if(V.len(V.sub(p,spin.p))<6){let v=views.slice().sort((a,b)=>V.len(V.sub(a.p,p))-V.len(V.sub(b.p,p))).find(t=>V.len(V.sub(t.p,p))<20);if(v){let {i,sign:s}=v;engine.cam.yaw=i===0?s*Math.PI/2:i===2&&s<0?Math.PI:0;engine.cam.pitch=i===1?s*1.5707:0;notify((s>0?["Derecha","Superior","Frontal"]:["Izquierda","Inferior","Trasera"])[i])}else $("#proj").click();requestRender()}spin=null}
 nav.onpointercancel=()=>spin=null
 canvas.addEventListener("pointerdown",e=>{
 if(state.frozen||pointers.size||drag||state.tool!=="select")return
