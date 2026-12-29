@@ -29,7 +29,35 @@ if(variant==="adult"){rig.width=.95;rig.muscle=.92}
 if(variant==="child"){rig.scale=.70;rig.width=.89;rig.muscle=.80;rig.rootHeight=1.91;b.forEach(x=>{if(["thigh","shin"].includes(x.kind))x.length*=.84;if(["upperarm","forearm"].includes(x.kind))x.length*=.80;if(x.kind==="head"){x.length*=1.12;x.width*=1.26;x.depth*=1.18}if(x.kind==="chest"){x.length*=.83;x.width*=.87}})}
 return rig}
 function centaur(){let r=human("centaur","Centauro","Cuadrúpedo · 27 huesos","strong");r.width=1;r.muscle=1;r.bones=r.bones.filter(b=>!["thigh","shin","foot"].includes(b.kind));r.rootHeight=2.1;r.bones.push(bone("horseBody","Cuerpo posterior","pelvis","generic",[0,-.08,-.997],1.35,.49,.48,[0,-.16,0]),bone("horseRear","Grupa","horseBody","generic",[0,.04,-.99],.48,.46,.44),bone("tail","Cola","horseRear","generic",[0,-.65,-.76],.95,.09,.09));for(let s of [-1,1]){let l=s<0?"L":"R";for(let f of ["F","B"]){let parent=f==="F"?"pelvis":"horseRear";let name=f==="F"?"delantera":"trasera";r.bones.push(bone("hoofThigh"+f+l,"Pata "+name+" "+l,parent,"thigh",[s*.10,-.98,f==="F"?.07:-.14],.87,.22,.22,[s*.31,f==="F"?-.36:-.12,f==="F"?.05:.07]),bone("hoofShin"+f+l,"Corvejón "+name+" "+l,"hoofThigh"+f+l,"shin",[-s*.02,-.98,f==="F"?-.07:.18],.88,.12,.12),bone("hoof"+f+l,"Pezuña "+name+" "+l,"hoofShin"+f+l,"foot",[0,-.22,.97],.23,.12,.12))}}r.desc="Criatura · "+r.bones.length+" huesos";return r}
-const presets=[human("athletic","Adulto atlético","Humano · proporción equilibrada","athletic"),human("adult","Adulto estándar","Humano · complexión media","adult"),human("strong","Adulto musculoso","Humano · torso robusto","strong"),human("slim","Adulto esbelto","Humano · cuerpo delgado","slim"),human("curvy","Adulta curvilínea","Humana · cadera ancha","curvy"),human("heavy","Adulto corpulento","Humano · silueta robusta","heavy"),human("child","Niño","Humano · proporción infantil","child"),human("toddler","Infantil pequeño","Humano · cabeza grande","toddler"),centaur()];
+// Eight independent arm chains, with a neutral fan pose that keeps all
+// joints visible from the front. Regular limb kinds let the common IK,
+// picking, hierarchy and portable pose formats work without special cases.
+function octopus(){
+ const rig=human("octopus","Octopus","Humanoide · 8 brazos","athletic");
+ const bones=rig.bones.filter(b=>!["upperarm","forearm","hand"].includes(b.kind));
+ const chest=bones.find(b=>b.id==="chest"),abdomen=bones.find(b=>b.id==="abdomen");
+ chest.length=1.05;chest.width=.60;chest.depth=.33;
+ abdomen.length=.68;abdomen.width=.42;abdomen.depth=.27;
+ // Shoulder attachment, upper-arm angle, forearm angle (degrees from horizontal).
+ const pairs=[
+  {parent:"chest",x:.53,y:-.10,upper:25,lower:47,l1:.82,l2:.68},
+  {parent:"chest",x:.55,y:-.44,upper:5,lower:14,l1:.83,l2:.70},
+  {parent:"chest",x:.48,y:-.79,upper:-18,lower:-29,l1:.80,l2:.69},
+  {parent:"abdomen",x:.37,y:-.15,upper:-44,lower:-63,l1:.78,l2:.67}
+ ];
+ for(let i=0;i<pairs.length;i++)for(const s of [-1,1]){
+  const n=i+1,p=pairs[i],side=s<0?"izq.":"der.",suffix=(n===1?"":n)+(s<0?"L":"R");
+  const dir=deg=>[s*Math.cos(deg*Math.PI/180),Math.sin(deg*Math.PI/180),0];
+  const upper="upperarm"+suffix,lower="forearm"+suffix;
+  bones.push(
+   bone(upper,"Hombro "+n+" "+side+" · brazo",p.parent,"upperarm",dir(p.upper),p.l1,.142,.133,[s*p.x,p.y,0]),
+   bone(lower,"Codo "+n+" "+side+" · antebrazo",upper,"forearm",dir(p.lower),p.l2,.118,.105),
+   bone("hand"+suffix,"Mano "+n+" "+side,lower,"hand",dir(p.lower),.30,.096,.067)
+  );
+ }
+ rig.bones=bones;rig.desc="Humanoide · 8 brazos · "+bones.length+" huesos";return rig
+}
+const presets=[human("athletic","Adulto atlético","Humano · proporción equilibrada","athletic"),human("adult","Adulto estándar","Humano · complexión media","adult"),human("strong","Adulto musculoso","Humano · torso robusto","strong"),human("slim","Adulto esbelto","Humano · cuerpo delgado","slim"),human("curvy","Adulta curvilínea","Humana · cadera ancha","curvy"),human("heavy","Adulto corpulento","Humano · silueta robusta","heavy"),human("child","Niño","Humano · proporción infantil","child"),human("toddler","Infantil pequeño","Humano · cabeza grande","toddler"),centaur(),octopus()];
 const posePresets=[
 {id:"neutral",name:"Neutra",desc:"De pie · relajado",map:{}},
 {id:"tpose",name:"Pose T",desc:"Frontal · brazos extendidos",map:{upperarmL:[0,0,-73.74],upperarmR:[0,0,73.74],forearmL:[0,0,-10.52],forearmR:[0,0,10.52],handL:[0,0,-1.12],handR:[0,0,1.12]}},
@@ -86,7 +114,9 @@ function switchWorkspace(mode){
 $$("[data-workspace]").forEach(b=>b.onclick=()=>switchWorkspace(b.dataset.workspace));
 function rigItems(){return [...presets,...state.rigs]}
 function poseItems(){return [...posePresets,...state.poses]}
-function thumb(item,isPose){let strong=item.id==="strong",child=item.id==="child",cent=item.id==="centaur",p=isPose?item.id:"",torso=strong?12:child?7:9;const stroke="#b8c2bd",limb=strong?4.8:child?3.3:4;let ly=p==="tpose"?13:p==="action"?18:29,rx=p==="tpose"?31:p==="fight"?28:27;return '<svg viewBox="0 0 36 48" aria-hidden="true"><g fill="none" stroke="'+stroke+'" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="'+(child?8:6)+'" r="'+(child?5.4:4.7)+'" fill="'+stroke+'" stroke="none"/><path d="M18 12 L18 27" stroke-width="'+torso+'"/><path d="M13 14 L'+(p==="tpose"?3:6)+' '+(p==="tpose"?14:ly)+' M23 14 L'+rx+' '+ly+'" stroke-width="'+limb+'"/><path d="M16 27 L'+(p==="action"?7:12)+' 42 M20 27 L'+(p==="action"?29:24)+' 42" stroke-width="'+limb+'"/>'+(cent?'<path d="M18 25 L30 25 M30 25 L31 41 M25 25 L23 40" stroke-width="5"/>':'')+'</g></svg>'}
+function thumb(item,isPose){if(!isPose&&Array.isArray(item.bones)&&item.bones.filter(b=>b.kind==="upperarm").length===8){
+return '<svg viewBox="0 0 36 48" aria-hidden="true"><g fill="none" stroke="#b8c2bd" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.7" r="4.3" fill="#b8c2bd" stroke="none"/><path d="M18 11 L18 29" stroke-width="8.5"/><path d="M14 13 L8 10 3 6 M22 13 L28 10 33 6 M14 16.5 L8 16 2.5 15 M22 16.5 L28 16 33.5 15 M14 20 L8 23 3 26 M22 20 L28 23 33 26 M14 23.5 L10 29 7 34 M22 23.5 L26 29 29 34" stroke-width="2.5"/><path d="M16 28 L13 43 M20 28 L23 43" stroke-width="3.5"/></g></svg>'
+}let strong=item.id==="strong",child=item.id==="child",cent=item.id==="centaur",p=isPose?item.id:"",torso=strong?12:child?7:9;const stroke="#b8c2bd",limb=strong?4.8:child?3.3:4;let ly=p==="tpose"?13:p==="action"?18:29,rx=p==="tpose"?31:p==="fight"?28:27;return '<svg viewBox="0 0 36 48" aria-hidden="true"><g fill="none" stroke="'+stroke+'" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="'+(child?8:6)+'" r="'+(child?5.4:4.7)+'" fill="'+stroke+'" stroke="none"/><path d="M18 12 L18 27" stroke-width="'+torso+'"/><path d="M13 14 L'+(p==="tpose"?3:6)+' '+(p==="tpose"?14:ly)+' M23 14 L'+rx+' '+ly+'" stroke-width="'+limb+'"/><path d="M16 27 L'+(p==="action"?7:12)+' 42 M20 27 L'+(p==="action"?29:24)+' 42" stroke-width="'+limb+'"/>'+(cent?'<path d="M18 25 L30 25 M30 25 L31 41 M25 25 L23 40" stroke-width="5"/>':'')+'</g></svg>'}
 function sceneItems(){return state.scenes}
 function libraryMeta(type=state.library){return type==="rigs"?{items:rigItems(),builtins:presets,custom:state.rigs,label:"personaje"}:type==="poses"?{items:poseItems(),builtins:posePresets,custom:state.poses,label:"pose"}:{items:sceneItems(),builtins:[],custom:state.scenes,label:"escena"}}
 function renderLibrary(){
