@@ -7,32 +7,28 @@ function line(c,p,color,w){c.beginPath();p.forEach(([x,y])=>c.lineTo(x,y));c.str
 function dot(c,p,r,color,label="",square=false){c.beginPath();if(square)c.roundRect(p[0]-r,p[1]-r,2*r,2*r,3);else c.arc(...p,r,0,7);c.fillStyle=color;c.fill();c.strokeStyle="#121923bb";c.lineWidth=1.4;c.stroke();c.fillStyle="#101824";c.font="bold 12px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(label,...p)}
 function plane(v){let {yaw:a,pitch:b}=engine.cam;return [V.dot(v,[Math.cos(a),0,-Math.sin(a)]),V.dot(v,[Math.sin(a)*Math.sin(b),-Math.cos(b),Math.cos(a)*Math.sin(b)])]}
 function spread(v,i){let d=plane(v);return V.len(d)<.42?[[.76,.65],[-.65,-.76],[-.72,.69]][i]:V.norm(d)}
-const bar=document.createElement("div"),css=document.createElement("style")
-bar.id="transforms";bar.setAttribute("role","group");bar.setAttribute("aria-label","Modificadores visibles")
-css.textContent=`
-#transforms{display:flex;padding:4px;gap:4px;border:1px solid #53607088;border-radius:12px;background:#141a22f2;box-shadow:0 4px 15px #0003}
-#transforms button{display:flex;align-items:center;justify-content:center;gap:6px;color:#b9c3cf;height:44px;min-width:48px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600}
-#transforms button[aria-pressed=true]{color:#d1f45f;background:#343f31;box-shadow:inset 0 0 0 1px #bde84b55}
-#transforms button b{font:22px Arial}
-.stage-bottom{container-type:inline-size}
-.stage-bottom:has(#transforms) .stage-status{display:none}
-#selectedTag{bottom:80px}
-#proj{background:#161c2580;border:none;font-size:12px;height:34px;width:78px;border-radius:12px}
-#nav3{height:108px;width:108px}
-.view-controls{gap:0}
-@container(max-width:470px){#transforms button span{display:none}#transforms button{padding:0 6px;min-width:44px}.zoom{gap:0}}
-@container(max-width:290px){.zoom span{display:none}}
-`
-document.head.append(css);$(".stage-bottom").prepend(bar)
-let flags=7
-try{let v=Number(localStorage.getItem("poseracto-gizmo"));if(Number.isInteger(v)&&v>0&&v<=7)flags=v}catch{}
-function refresh(){[...bar.children].forEach((el,i)=>el.setAttribute("aria-pressed",String(Boolean(flags&(1<<i)))))}
+const bar=$(".stage-tools")
+bar.setAttribute("role","group");bar.setAttribute("aria-label","Herramientas de huesos")
+let flags=0
+try{let v=Number(localStorage.getItem("poseracto-gizmo"));if(Number.isInteger(v)&&v>=0&&v<=7)flags=v}catch{}
+function refresh(){
+ [...bar.querySelectorAll("[data-mask]")].forEach(el=>{
+ const m=Number(el.dataset.mask),active=m?!!(flags&m):flags===0
+ el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active))
+ })
+ hits=[];requestRender()
+}
+function choose(mask){
+ flags=mask?flags^mask:0
+ try{localStorage.setItem("poseracto-gizmo",String(flags))}catch{}
+ refresh()
+}
+$("#selectTool").dataset.mask=0;$("#selectTool").onclick=()=>choose(0)
 ;["Mover","Rotar","Escalar"].forEach((label,i)=>{
-let b=document.createElement("button");b.title=label;b.setAttribute("aria-label",label);b.innerHTML="<b aria-hidden='true'>"+["✥","⟳","⤢"][i]+"</b><span>"+label+"</span>"
-b.onclick=()=>{let mask=1<<i;if(flags===mask){notify("Activa otro modificador antes de ocultar este.");return}
-flags^=mask;try{localStorage.setItem("poseracto-gizmo",String(flags))}catch{}refresh();setTool("select");requestRender()};bar.append(b)})
+ let b=document.createElement("button");b.className="tool";b.dataset.mask=1<<i;b.title=label;b.setAttribute("aria-label",label);b.innerHTML="<b aria-hidden='true'>"+["✥","⟳","⤢"][i]+"</b><span>"+label+"</span>"
+ b.onclick=()=>choose(1<<i);bar.append(b)
+})
 refresh()
-
 window.drawWidgets=()=>{
 if(state.frozen)return
 let c=ctx(nav),r=nav.clientWidth/2,o=[r,r];views=[]
@@ -56,7 +52,7 @@ for(let [color,points] of [["#f3f6fa",[[0,-14],[13,-7],[0,0],[-13,-7]]],["#a2b0c
 c.beginPath();points.forEach(v=>c.lineTo(...V.add(o,v)));c.fillStyle=color;c.fill()}
 $("#proj").textContent=engine.cam.projection==="ortho"?"Orto":"Persp"
 c=ctx(overlay);hits=[]
-let b=currentBone(),obj=engine.objects.find(t=>t.bone===b);if(!obj||state.tool!=="select")return
+let b=currentBone(),obj=engine.objects.find(t=>t.bone===b);if(!flags||!obj||state.tool!=="select")return
 let p=engine.project(obj.start);if(!p)return;p=p.slice(0,2)
 let parent=engine.objects.find(t=>t.bone.id===b.parent)?.rot||M.id(),k=state.mode==="rig"?"rest":"rot",size=Math.min(88,overlay.clientWidth*.19,overlay.clientHeight*.18)
 let add=(pt,type,i,d,rad)=>hits.push({pt,type,i,d,rad,k,b,parent})
