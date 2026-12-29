@@ -9,6 +9,8 @@ mul:(a,b)=>[...M.apply(a,b.slice(0,3)),...M.apply(a,b.slice(3,6)),...M.apply(a,b
 rot:(r)=>{let [x,y,z]=r.map(n=>n*Math.PI/180),cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);return M.mul(M.mul([cz,sz,0,-sz,cz,0,0,0,1],[cy,0,-sy,0,1,0,sy,0,cy]),[1,0,0,0,cx,sx,0,-sx,cx])}
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ikZero=[0,0,0];
+const poseOffset=rig=>Array.isArray(rig.poseOffset)&&rig.poseOffset.length===3&&rig.poseOffset.every(Number.isFinite)?rig.poseOffset:ikZero;
 const col=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
 const mat4mult=(a,b)=>{let o=Array(16).fill(0);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o};
 const transform4=(m,v)=>[0,1,2,3].map(r=>m[r]*v[0]+m[4+r]*v[1]+m[8+r]*v[2]+m[12+r]*v[3]);
@@ -17,7 +19,98 @@ function cameraFov(value){return typeof value==="number"&&Number.isFinite(value)
 function persp(fov,aspect,n,f){const s=1/Math.tan(fov/2);return [s/aspect,0,0,0,0,s,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]}
 function ortho(w,h,n,f){return [2/w,0,0,0,0,2/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1]}
 function basisAlong(dir,rot){let y=V.norm(dir),ref=V.norm(M.apply(rot,[0,0,1]));if(Math.abs(V.dot(ref,y))>.94)ref=M.apply(rot,[1,0,0]);let x=V.norm(V.cross(y,ref)),z=V.norm(V.cross(x,y));return [x,y,z]}
-function computeRig(rig,neutral=false){const out={},order=[];const byId=new Map(rig.bones.map(b=>[b.id,b]));let visiting=new Set();function solve(b){if(out[b.id])return out[b.id];if(visiting.has(b.id))return null;visiting.add(b.id);const parent=byId.has(b.parent)?solve(byId.get(b.parent)):null;let prev=parent?.rot||M.id(),rot=M.mul(prev,M.mul(M.rot(b.rest||[0,0,0]),M.rot(neutral?[0,0,0]:(b.rot||[0,0,0]))));let scale=rig.scale||1;let start=V.add(parent?parent.end:[0,rig.rootHeight||2.43,0],M.apply(prev,b.offset||[0,0,0]));let dir=V.norm(M.apply(rot,b.dir||[0,1,0]));let end=V.add(start,V.mul(dir,b.length));let o={bone:b,start,end,rot,dir};out[b.id]=o;order.push(o);visiting.delete(b.id);return o}rig.bones.forEach(solve);let s=rig.scale||1;let width=rig.width||1;for(let o of order){for(let k of ["start","end"]){o[k]=o[k].map((n,i)=>n*s*(i===0?width:1));}o.dir=V.norm(V.sub(o.end,o.start));}return order}
+function computeRig(rig,neutral=false){const out={},order=[];const byId=new Map(rig.bones.map(b=>[b.id,b]));let visiting=new Set();function solve(b){if(out[b.id])return out[b.id];if(visiting.has(b.id))return null;visiting.add(b.id);const parent=byId.has(b.parent)?solve(byId.get(b.parent)):null;let prev=parent?.rot||M.id(),rot=M.mul(prev,M.mul(M.rot(b.rest||[0,0,0]),M.rot(neutral?[0,0,0]:(b.rot||[0,0,0]))));let scale=rig.scale||1;let start=V.add(parent?parent.end:V.add([0,rig.rootHeight||2.43,0],neutral?ikZero:poseOffset(rig)),M.apply(prev,b.offset||[0,0,0]));let dir=V.norm(M.apply(rot,b.dir||[0,1,0]));let end=V.add(start,V.mul(dir,b.length));let o={bone:b,start,end,rot,dir};out[b.id]=o;order.push(o);visiting.delete(b.id);return o}rig.bones.forEach(solve);let s=rig.scale||1;let width=rig.width||1;for(let o of order){for(let k of ["start","end"]){o[k]=o[k].map((n,i)=>n*s*(i===0?width:1));}o.dir=V.norm(V.sub(o.end,o.start));}return order}
+
+// Two-link inverse kinematics, expressed in unscaled rig coordinates.
+// Solving before the global width/height scale keeps every segment length
+// intact even on disproportionately stylised characters.
+const mt=m=>[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]];
+function eulerFromMatrix(m){
+ const y=Math.asin(clamp(-m[2],-1,1)),singular=Math.abs(Math.cos(y))<1e-7;
+ return [singular?0:Math.atan2(m[5],m[8]),y,singular?Math.atan2(-m[3],m[4]):Math.atan2(m[1],m[0])].map(a=>a*180/Math.PI)
+}
+function alignDirections(before,after){
+ const a=V.norm(before),b=V.norm(after),c=clamp(V.dot(a,b),-1,1),cross=V.cross(a,b),s=V.len(cross);
+ if(s<1e-8&&c>0)return M.id();
+ const k=s>1e-8?V.mul(cross,1/s):V.norm(V.cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0]));
+ const sin=s>1e-8?s:0,cos=s>1e-8?c:-1;
+ return [[1,0,0],[0,1,0],[0,0,1]].flatMap(v=>V.add(V.add(V.mul(v,cos),V.mul(V.cross(k,v),sin)),V.mul(k,V.dot(k,v)*(1-cos))))
+}
+function ikUnscale(rig,p){const s=rig.scale||1;return p.map((v,i)=>v/(s*(i===0?rig.width||1:1)))}
+function ikScale(rig,p){const s=rig.scale||1;return p.map((v,i)=>v*s*(i===0?rig.width||1:1))}
+function ikReject(v,axis){return V.sub(v,V.mul(axis,V.dot(v,axis)))}
+function ikChainBones(rig,id){
+ const m=new Map(rig.bones.map(b=>[b.id,b])),end=m.get(id),lower=m.get(end?.parent),upper=m.get(lower?.parent);
+ if(!upper||!lower||!end)return null;
+ if(end.kind==="foot"&&lower.kind==="shin"&&upper.kind==="thigh"||end.kind==="hand"&&lower.kind==="forearm"&&upper.kind==="upperarm")return {upper,lower,end};
+ return null
+}
+function captureIKChain(rig,id,objects=computeRig(rig)){
+ const bones=ikChainBones(rig,id);if(!bones)return null;
+ const {upper,lower,end}=bones,m=new Map(objects.map(o=>[o.bone.id,o])),a=m.get(upper.id),b=m.get(lower.id),c=m.get(end.id);if(!a||!b||!c)return null;
+ const v1=V.add(V.mul(V.norm(upper.dir),upper.length),lower.offset||ikZero),v2=V.add(V.mul(V.norm(lower.dir),lower.length),end.offset||ikZero),l1=V.len(v1),l2=V.len(v2);if(Math.min(l1,l2)<.01)return null;
+ const H=ikUnscale(rig,a.start),K=ikUnscale(rig,b.start),T=ikUnscale(rig,c.start),axis=V.norm(V.sub(T,H)),bend=ikReject(V.sub(K,H),axis);
+ const parent=m.get(upper.parent)?.rot||M.id(),forward=M.apply(parent,end.kind==="foot"?[0,0,1]:[upper.id.endsWith("L")?-.28:.28,0,-1]);
+ // Neutral knees have a small sideways angle. Prefer a forward bend for
+ // an almost straight leg; retain the existing bend plane in a posed limb.
+ let pole=V.len(bend)>Math.min(l1,l2)*.14?V.norm(bend):V.norm(ikReject(forward,axis));
+ if(V.len(pole)<.1)pole=V.norm(ikReject(Math.abs(axis[0])<.8?[1,0,0]:[0,1,0],axis));
+ return {upper:upper.id,lower:lower.id,end:id,kind:end.kind,v1,v2,l1,l2,H,K,T,pole,upperRot:a.rot.slice(),lowerRot:b.rot.slice(),endRot:c.rot.slice(),
+  originals:[...([upper,lower,end].map(b=>[b.id,(b.rot||ikZero).slice()]))]};
+}
+function setIKWorldRotation(rig,bone,world,parent){
+ const local=M.mul(mt(M.rot(bone.rest||ikZero)),M.mul(mt(parent||M.id()),world));
+ bone.rot=eulerFromMatrix(local);
+}
+function solveIKChain(rig,chain,target){
+ const m=new Map(rig.bones.map(b=>[b.id,b])),upper=m.get(chain.upper),lower=m.get(chain.lower),end=m.get(chain.end);if(!upper||!lower||!end)return false;
+ const o=new Map(computeRig(rig).map(o=>[o.bone.id,o])),H=ikUnscale(rig,o.get(upper.id).start),raw=V.sub(target,H),dist=V.len(raw),u=dist>1e-7?V.mul(raw,1/dist):V.norm(V.sub(chain.T,chain.H));
+ if(V.len(u)<.1)return false;
+ const eps=1e-5,d=clamp(dist,Math.abs(chain.l1-chain.l2)+eps,chain.l1+chain.l2-eps),along=(chain.l1*chain.l1-chain.l2*chain.l2+d*d)/(2*d),height=Math.sqrt(Math.max(0,chain.l1*chain.l1-along*along));
+ let pole=V.norm(ikReject(chain.pole,u));if(V.len(pole)<.1)pole=V.norm(ikReject(Math.abs(u[2])<.8?[0,0,1]:[1,0,0],u));
+ const K=V.add(H,V.add(V.mul(u,along),V.mul(pole,height))),T=V.add(H,V.mul(u,d));
+ const R1=M.mul(alignDirections(M.apply(chain.upperRot,chain.v1),V.sub(K,H)),chain.upperRot);
+ const R2=M.mul(alignDirections(M.apply(chain.lowerRot,chain.v2),V.sub(T,K)),chain.lowerRot);
+ setIKWorldRotation(rig,upper,R1,o.get(upper.parent)?.rot||M.id());
+ setIKWorldRotation(rig,lower,R2,R1);
+ // Keep the hand/foot orientation stable while the two links change.
+ setIKWorldRotation(rig,end,chain.endRot,R2);
+ return true
+}
+function capturePoseMove(rig,boneId,enabled){
+ const b=rig.bones.find(x=>x.id===boneId);if(!b)return null;
+ const objects=computeRig(rig),offset=poseOffset(rig).slice();
+ if(b.parent===null){
+  const chains=enabled?rig.bones.filter(x=>x.kind==="foot").map(x=>captureIKChain(rig,x.id,objects)).filter(Boolean):[];
+  return {type:"root",id:boneId,offset,chains}
+ }
+ const chain=enabled?captureIKChain(rig,boneId,objects):null;
+ return chain?{type:"endpoint",id:boneId,offset,chains:[chain]}:null
+}
+function resetIKRotations(rig,chains){for(const c of chains)for(const [id,rot] of c.originals){const b=rig.bones.find(x=>x.id===id);if(b)b.rot=rot.slice()}}
+function rootMoveFraction(chains,delta){
+ if(!chains.length)return 1;
+ const valid=t=>chains.every(c=>{
+  const hip=V.add(c.H,V.mul(delta,t)),d=V.len(V.sub(c.T,hip)),baseline=c.H[1]-c.T[1],minHeight=Math.min(baseline,Math.max(.09,.10*(c.l1+c.l2)));
+  return d<=c.l1+c.l2+1e-6&&d>=Math.abs(c.l1-c.l2)+1e-6&&hip[1]-c.T[1]>=minHeight-1e-6
+ });
+ // Limit travel before the planted feet would be pulled off the floor.
+ // Search from the original pose, so drag reversals never accumulate drift.
+ if(valid(1))return 1;let lo=0,hi=1;for(let i=0;i<24;i++){let mid=(lo+hi)/2;if(valid(mid))lo=mid;else hi=mid}return lo
+}
+function adjustPoseMove(rig,move,delta){
+ if(!move||!delta.every(Number.isFinite))return false;
+ resetIKRotations(rig,move.chains);
+ if(move.type==="root"){
+  delta=V.sub(V.add(move.offset,delta).map(v=>clamp(v,-20,20)),move.offset);
+  let f=rootMoveFraction(move.chains,delta),d=V.mul(delta,f);rig.poseOffset=V.add(move.offset,d);
+  if(V.len(d)>1e-7)for(const c of move.chains)solveIKChain(rig,c,c.T);
+ }else{
+  const c=move.chains[0];if(V.len(delta)>1e-7)solveIKChain(rig,c,V.add(c.T,delta))
+ }
+ return true
+}
+function groundHeight(rig){const pts=computeRig(rig,true).flatMap(o=>[o.start[1],o.end[1]]);return Math.min(0,Math.min(...pts)-.055)}
 // Original smooth procedural sculpt profiles. The cross sections use
 // a round cap envelope and broad, continuously differentiable volume
 // changes rather than stretched primitives or stacked muscle spheres.
@@ -88,7 +181,7 @@ cameraMatrix(){const c=this.cam,eye=V.add(c.target,[Math.sin(c.yaw)*Math.cos(c.p
 bindMesh(){let g=this.gl,l=this.loc;g.bindBuffer(g.ARRAY_BUFFER,this.mesh.vb);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,this.mesh.ib);g.enableVertexAttribArray(l.aPos);g.enableVertexAttribArray(l.aNormal);g.vertexAttribPointer(l.aPos,3,g.FLOAT,false,24,0);g.vertexAttribPointer(l.aNormal,3,g.FLOAT,false,24,12)}
 ellipsoid(center,axes,size,color,alpha=1,flat=0){const g=this.gl,l=this.loc,[x,y,z]=axes;let [a,b,c]=size.map(n=>Math.max(.006,n));const model=[...V.mul(x,a),0,...V.mul(y,b),0,...V.mul(z,c),0,...center,1],normal=[...V.mul(x,1/a),...V.mul(y,1/b),...V.mul(z,1/c)];g.uniformMatrix4fv(l.uModel,false,new Float32Array(model));g.uniformMatrix3fv(l.uNormal,false,new Float32Array(normal));g.uniform3fv(l.uColor,color);g.uniform1f(l.uAlpha,alpha);g.uniform1f(l.uFlat,flat);g.drawElements(g.TRIANGLES,this.mesh.count,g.UNSIGNED_SHORT,0)}
 line(points, color,alpha=1){let g=this.gl,l=this.loc;g.bindBuffer(g.ARRAY_BUFFER,this.lineBuffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array(points.flat()),g.DYNAMIC_DRAW);g.enableVertexAttribArray(l.aPos);g.vertexAttribPointer(l.aPos,3,g.FLOAT,false,0,0);g.disableVertexAttribArray(l.aNormal);g.vertexAttrib3f(l.aNormal,0,1,0);g.uniformMatrix4fv(l.uModel,false,new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]));g.uniformMatrix3fv(l.uNormal,false,new Float32Array(M.id()));g.uniform3fv(l.uColor,color);g.uniform1f(l.uAlpha,alpha);g.uniform1f(l.uFlat,1);g.drawArrays(g.LINES,0,points.length);this.bindMesh()}
-render(rig,opts={}){this.last={rig,opts};const g=this.gl,l=this.loc;g.viewport(0,0,this.canvas.width,this.canvas.height);let bg=col(opts.bg||"#262c34");g.clearColor(bg[0],bg[1],bg[2],opts.transparent?0:1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.useProgram(this.program);this.cameraMatrix();g.uniformMatrix4fv(l.uVP,false,new Float32Array(this.vp));g.uniform3fv(l.uEye,this.eye);this.bindMesh();let objs=computeRig(rig,opts.neutral===true);this.objects=objs;let floor=Math.min(...objs.flatMap(o=>[o.start[1],o.end[1]]))-.055;floor=Math.min(floor,0);if(opts.grid&&!opts.transparent){let axes=[[1,0,0],[0,1,0],[0,0,1]];g.depthMask(false);this.ellipsoid([0,floor-.02,.13],axes,[1.15*(rig.scale||1),.012,.65*(rig.scale||1)],[0.02,0.025,0.03],.26,1);let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}const lum=V.dot(bg,[.2126,.7152,.0722]);this.line(pts,lum>.6?[.35,.37,.38]:[.5,.57,.60],.16);g.depthMask(true)}for(let o of objs)this.drawBone(o,rig,opts)}
+render(rig,opts={}){this.last={rig,opts};const g=this.gl,l=this.loc;g.viewport(0,0,this.canvas.width,this.canvas.height);let bg=col(opts.bg||"#262c34");g.clearColor(bg[0],bg[1],bg[2],opts.transparent?0:1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.useProgram(this.program);this.cameraMatrix();g.uniformMatrix4fv(l.uVP,false,new Float32Array(this.vp));g.uniform3fv(l.uEye,this.eye);this.bindMesh();let objs=computeRig(rig,opts.neutral===true);this.objects=objs;let floor=groundHeight(rig);if(opts.grid&&!opts.transparent){let axes=[[1,0,0],[0,1,0],[0,0,1]];g.depthMask(false);this.ellipsoid([0,floor-.02,.13],axes,[1.15*(rig.scale||1),.012,.65*(rig.scale||1)],[0.02,0.025,0.03],.26,1);let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}const lum=V.dot(bg,[.2126,.7152,.0722]);this.line(pts,lum>.6?[.35,.37,.38]:[.5,.57,.60],.16);g.depthMask(true)}for(let o of objs)this.drawBone(o,rig,opts)}
 drawBone(o,rig,opts){
 let b=o.bone,style=opts.style||"smooth",sel=opts.selected===b.id&&!opts.clean,scale=rig.scale||1,body=rig.width||1,thick=rig.muscle||1,len=V.len(V.sub(o.end,o.start)),width=b.width*scale*body*thick,depth=b.depth*scale*thick,axes=basisAlong(o.dir,o.rot);
 if(b.kind==="foot"){let x=M.apply(o.rot,[1,0,0]);x=V.norm(V.sub(x,V.mul(o.dir,V.dot(x,o.dir))));axes=[x,o.dir,V.norm(V.cross(x,o.dir))]}
@@ -184,6 +277,6 @@ paint(s){let c=this.ctx,[x,y]=s.q;if(s.hull){let [x0,y0,x1,y1]=s.bounds,w=x1-x0,
  for(const p of s.relief||[]){let px=(p.x-(x0+w/2))/Math.max(w/2,.01),py=(p.y-(y0+h/2))/Math.max(h/2,.01);c.save();c.translate(px,py);c.scale(.54,.44);let sh=c.createRadialGradient(.05,.46,.05,.05,.33,1.08);sh.addColorStop(0,"rgba(0,0,0,"+(.15*p.vis)+")");sh.addColorStop(1,"rgba(0,0,0,0)");c.fillStyle=sh;c.fillRect(-1.2,-1.2,2.4,2.4);let hi=c.createRadialGradient(-.22,-.28,.02,0,0,1.05);hi.addColorStop(0,"rgba(255,255,255,"+(.19*p.vis)+")");hi.addColorStop(.6,"rgba(255,255,255,"+(.05*p.vis)+")");hi.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=hi;c.fillRect(-1.2,-1.2,2.4,2.4);c.restore()}
  c.restore();return}c.save();c.translate(x,y);c.rotate(s.angle);c.scale(s.rx,s.ry);c.globalAlpha=s.alpha;const css=(mul,add=0)=>"rgb("+s.color.map(v=>Math.round(clamp(v*mul+add,0,1)*255)).join(",")+")";if(s.flat){c.fillStyle=css(1)}else{let a=-.75-s.angle,g=c.createRadialGradient(Math.cos(a)*.32,Math.sin(a)*.32,.08,0,0,1.07);g.addColorStop(0,css(1.11,.055));g.addColorStop(.40,css(1.02,.02));g.addColorStop(.76,css(.82));g.addColorStop(.96,css(.64));g.addColorStop(1,css(.60));c.fillStyle=g}c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();c.restore()}
 line(points,color,alpha=1){let c=this.ctx;c.save();c.strokeStyle="rgb("+color.map(v=>Math.round(v*255)).join(",")+")";c.globalAlpha=alpha;c.lineWidth=Math.max(1,this.canvas.width/this.canvas.clientWidth);c.beginPath();for(let i=0;i<points.length;i+=2){let a=this.screen(points[i]),b=this.screen(points[i+1]);if(a&&b){c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}}c.stroke();c.restore()}
-render(rig,opts={}){this.last={rig,opts};this.cameraMatrix();const c=this.ctx,w=this.canvas.width,h=this.canvas.height;c.clearRect(0,0,w,h);if(!opts.transparent){c.fillStyle=opts.bg||"#262c34";c.fillRect(0,0,w,h)}let objs=computeRig(rig,opts.neutral===true);this.objects=objs;let floor=Math.min(0,Math.min(...objs.flatMap(o=>[o.start[1],o.end[1]]))-.055);this.shapes=[];if(opts.grid&&!opts.transparent){const axes=[[1,0,0],[0,1,0],[0,0,1]],bg=col(opts.bg||"#262c34");this.ellipsoid([0,floor-.02,.13],axes,[1.15*(rig.scale||1),.012,.65*(rig.scale||1)],[.015,.02,.025],.22,1);this.shapes.forEach(s=>this.paint(s));this.shapes=[];let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}this.line(pts,V.dot(bg,[.2126,.7152,.0722])>.6?[.35,.37,.38]:[.5,.57,.60],.19)}for(let o of objs)this.drawBone(o,rig,opts);this.shapes.sort((a,b)=>b.q[2]-a.q[2]);this.shapes.forEach(s=>this.paint(s));this.shapes=[]}
+render(rig,opts={}){this.last={rig,opts};this.cameraMatrix();const c=this.ctx,w=this.canvas.width,h=this.canvas.height;c.clearRect(0,0,w,h);if(!opts.transparent){c.fillStyle=opts.bg||"#262c34";c.fillRect(0,0,w,h)}let objs=computeRig(rig,opts.neutral===true);this.objects=objs;let floor=groundHeight(rig);this.shapes=[];if(opts.grid&&!opts.transparent){const axes=[[1,0,0],[0,1,0],[0,0,1]],bg=col(opts.bg||"#262c34");this.ellipsoid([0,floor-.02,.13],axes,[1.15*(rig.scale||1),.012,.65*(rig.scale||1)],[.015,.02,.025],.22,1);this.shapes.forEach(s=>this.paint(s));this.shapes=[];let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}this.line(pts,V.dot(bg,[.2126,.7152,.0722])>.6?[.35,.37,.38]:[.5,.57,.60],.19)}for(let o of objs)this.drawBone(o,rig,opts);this.shapes.sort((a,b)=>b.q[2]-a.q[2]);this.shapes.forEach(s=>this.paint(s));this.shapes=[]}
 }
 Object.setPrototypeOf(SoftwarePoseEngine.prototype,PoseEngine.prototype);
