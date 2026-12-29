@@ -19,10 +19,22 @@ function ortho(w,h,n,f){return [2/w,0,0,0,0,2/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f
 function basisAlong(dir,rot){let y=V.norm(dir),ref=V.norm(M.apply(rot,[0,0,1]));if(Math.abs(V.dot(ref,y))>.94)ref=M.apply(rot,[1,0,0]);let x=V.norm(V.cross(y,ref)),z=V.norm(V.cross(x,y));return [x,y,z]}
 function computeRig(rig){const out={},order=[];const byId=new Map(rig.bones.map(b=>[b.id,b]));let visiting=new Set();function solve(b){if(out[b.id])return out[b.id];if(visiting.has(b.id))return null;visiting.add(b.id);const parent=byId.has(b.parent)?solve(byId.get(b.parent)):null;let prev=parent?.rot||M.id(),rot=M.mul(prev,M.mul(M.rot(b.rest||[0,0,0]),M.rot(b.rot||[0,0,0])));let scale=rig.scale||1;let start=V.add(parent?parent.end:[0,rig.rootHeight||2.43,0],M.apply(prev,b.offset||[0,0,0]));let dir=V.norm(M.apply(rot,b.dir||[0,1,0]));let end=V.add(start,V.mul(dir,b.length));let o={bone:b,start,end,rot,dir};out[b.id]=o;order.push(o);visiting.delete(b.id);return o}rig.bones.forEach(solve);let s=rig.scale||1;let width=rig.width||1;for(let o of order){for(let k of ["start","end"]){o[k]=o[k].map((n,i)=>n*s*(i===0?width:1));}o.dir=V.norm(V.sub(o.end,o.start));}return order}
 const FORM_PROFILES={
- torso:[4.8,2.7,.24], waist:[5.5,2.6,.02], pelvis:[5.2,2.9,-.08],
+ torso:[3.8,2.6,.27], waist:[3.9,2.5,.06], pelvis:[3.6,2.5,.27],
  arm:[4.2,2.5,-.24], forearm:[3.8,2.3,-.36], thigh:[4.7,2.6,-.26], shin:[4.0,2.4,-.37],
- head:[2.9,2.35,.20], hand:[4.5,2.5,-.22], foot:[4.0,3.0,.07], neck:[4.6,2.1,0], generic:[4.4,2.4,-.10]
+ head:[3.25,2.35,.22], shoulder:[3.2,2.2,.04], hand:[4.1,2.5,-.22], foot:[4.0,3.0,.07], neck:[4.6,2.1,0], generic:[4.4,2.4,-.10]
 };
+// Simple matte mannequin materials. Articulations are a darker tone,
+ // not separate muscles. Palette and joint dimensions remain rig-independent.
+function mannequinPalette(rig){
+ const color=/^#[0-9a-f]{6}$/i.test(rig.color||"")?rig.color:"#ded9ce";
+ const body=col(color);
+ return {body,joint:V.mul(body,.80),detail:V.mul(body,.94)};
+}
+function jointSize(b){return Number.isFinite(b.jointScale)?clamp(b.jointScale,.75,1.65):1}
+function jointRadius(kind,width,depth,size=1){
+ const factor=kind==="upperarm"?.94:kind==="forearm"?.90:kind==="shin"?.92:0;
+ return factor*Math.min(width,depth)*size;
+}
 function formPoint(profile,t,theta){const [p,q,taper]=FORM_PROFILES[profile]||FORM_PROFILES.generic,y=Math.cos(t),r=Math.pow(Math.max(0,1-Math.pow(Math.abs(y),p)),1/p)*(1+taper*y),pow=x=>Math.sign(x)*Math.pow(Math.abs(x),2/q);return [r*pow(Math.cos(theta)),y,r*pow(Math.sin(theta))]}
 function convexHull(points){const p=points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(p.length<=3)return p;const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);let l=[],u=[];for(let x of p){while(l.length>1&&cross(l[l.length-2],l[l.length-1],x)<=0)l.pop();l.push(x)}for(let i=p.length-1;i>=0;i--){let x=p[i];while(u.length>1&&cross(u[u.length-2],u[u.length-1],x)<=0)u.pop();u.push(x)}l.pop();u.pop();return l.concat(u)}
 class PoseEngine{
@@ -44,26 +56,58 @@ render(rig,opts={}){this.last={rig,opts};const g=this.gl,l=this.loc;g.viewport(0
 drawBone(o,rig,opts){
 let b=o.bone,style=opts.style||"smooth",sel=opts.selected===b.id&&!opts.clean,scale=rig.scale||1,body=rig.width||1,thick=rig.muscle||1,len=V.len(V.sub(o.end,o.start)),width=b.width*scale*body*thick,depth=b.depth*scale*thick,axes=basisAlong(o.dir,o.rot);
 if(b.kind==="foot"){let x=M.apply(o.rot,[1,0,0]);x=V.norm(V.sub(x,V.mul(o.dir,V.dot(x,o.dir))));axes=[x,o.dir,V.norm(V.cross(x,o.dir))]}
-let [x,y,z]=axes;const world=[M.apply(o.rot,[1,0,0]),M.apply(o.rot,[0,1,0]),M.apply(o.rot,[0,0,1])],color=sel?[.80,.84,.66]:[.86,.83,.76],detail=sel?[.78,.82,.62]:[.78,.74,.66],joint=sel?[.71,.78,.51]:[.67,.66,.61],place=(t,xx=0,zz=0)=>V.add(V.mix(o.start,o.end,t),V.add(V.mul(x,xx),V.mul(z,zz))),f=(t,sz,profile,xx=0,zz=0,c=color)=>this.form(place(t,xx,zz),axes,sz,c,profile),e=(t,sz,xx=0,zz=0,c=color)=>this.ellipsoid(place(t,xx,zz),axes,sz,c),j=(p,r,c=joint)=>this.ellipsoid(p,world,[r,r,r],c);
-if(style==="skeleton"){const c=sel?[.79,.94,.44]:[.91,.88,.79];f(.5,[Math.max(.038,width*.20),len*.51,Math.max(.038,depth*.23)],"generic",0,0,c);j(o.start,Math.max(.045,Math.min(width,depth)*.30),c);j(o.end,Math.max(.04,Math.min(width,depth)*.26),c);if(b.kind==="head")f(.5,[width*.77,len*.49,depth*.78],"head",0,0,c);if(b.kind==="chest")for(let i=0;i<4;i++)e(.17+i*.21,[width*(.58+i*.06),len*.085,depth*.72],0,0,c);return}
+let [x,y,z]=axes;const world=[M.apply(o.rot,[1,0,0]),M.apply(o.rot,[0,1,0]),M.apply(o.rot,[0,0,1])],palette=mannequinPalette(rig),color=sel?V.mix(palette.body,[.74,.90,.38],.35):palette.body,detail=sel?V.mix(palette.detail,[.74,.90,.38],.35):palette.detail,joint=sel?V.mix(palette.joint,[.70,.88,.36],.48):palette.joint,jointScale=jointSize(b),radius=jointRadius(b.kind,width,depth,jointScale),place=(t,xx=0,zz=0)=>V.add(V.mix(o.start,o.end,t),V.add(V.mul(x,xx),V.mul(z,zz))),f=(t,sz,profile,xx=0,zz=0,c=color)=>this.form(place(t,xx,zz),axes,sz,c,profile),e=(t,sz,xx=0,zz=0,c=color)=>this.ellipsoid(place(t,xx,zz),axes,sz,c),j=(p,r,c=joint)=>this.ellipsoid(p,world,[r,r,r],c);
+if(style==="skeleton"){const c=sel?[.79,.94,.44]:[.91,.88,.79];f(.5,[Math.max(.038,width*.20),len*.51,Math.max(.038,depth*.23)],"generic",0,0,c);j(o.start,Math.max(.045,radius?radius*.64:Math.min(width,depth)*.30),c);j(o.end,Math.max(.04,Math.min(width,depth)*.26),c);if(b.kind==="head")f(.5,[width*.77,len*.49,depth*.78],"head",0,0,c);if(b.kind==="chest")for(let i=0;i<4;i++)e(.17+i*.21,[width*(.58+i*.06),len*.085,depth*.72],0,0,c);return}
 switch(b.kind){
-case "pelvis":f(.49,[width,len*.49,depth],"pelvis");break;
-case "abdomen":f(.50,[width,len*.52,depth],"waist");break;
-case "chest":f(.48,[width,len*.53,depth],"torso");if(style==="muscle"){for(let s of [-1,1])e(.64,[width*.45,len*.22,depth*.18],s*width*.44,depth*.77,detail)}break;
+case "pelvis":f(.49,[width,len*.56,depth],"pelvis");break;
+case "abdomen":f(.50,[width,len*.54,depth],"waist");break;
+case "chest":
+ f(.48,[width,len*.54,depth],"torso");
+ if(rig.bodyForm==="feminine"||rig.id==="curvy")for(let s of [-1,1])e(.60,[width*.43,len*.30,depth*.48],s*width*.42,depth*.72,detail);
+ break;
 case "neck":f(.48,[width,len*.56,depth],"neck");break;
-case "head":f(.51,[width,len*.53,depth],"head");break;
-case "upperarm":f(.48,[width,len*.51,depth],"arm");j(o.start,Math.min(width,depth)*.63);j(o.end,Math.min(width,depth)*.51);if(style==="muscle")e(.39,[width*.55,len*.27,depth*.15],0,depth*.72,detail);break;
-case "forearm":f(.51,[width,len*.48,depth],"forearm");j(o.end,Math.min(width,depth)*.56);break;
-case "hand":f(.36,[width,len*.39,depth],"hand");for(let i=0;i<4;i++){let k=(i-1.5)*width*.39;f(.78,[width*.18,len*.25,depth*.58],"hand",k,0)}f(.32,[width*.24,len*.25,depth*.68],"hand",width*.82,0);break;
-case "thigh":f(.48,[width,len*.52,depth],"thigh");j(o.end,Math.min(width,depth)*.56);if(style==="muscle")e(.39,[width*.53,len*.29,depth*.16],0,depth*.73,detail);break;
-case "shin":f(.51,[width,len*.48,depth],"shin");j(o.end,Math.min(width,depth)*.52);break;
+case "head":
+ f(.51,[width,len*.53,depth],"head");
+ for(let s of [-1,1])e(.49,[width*.19,len*.125,depth*.26],s*width*.94,-depth*.10,detail);
+ break;
+case "upperarm":
+ // A rounded shoulder cap separated from the upper-arm segment.
+ f(.055,[width*1.10*jointScale,Math.max(radius*.91,len*.18*jointScale),depth*1.07*jointScale],"shoulder",0,0,joint);
+ f(.55,[width,len*.39,depth],"arm");
+ break;
+case "forearm":
+ j(o.start,radius);
+ f(.54,[width,len*.44,depth],"forearm");
+ j(o.end,Math.min(width,depth)*.56);
+ break;
+case "hand":
+ f(.30,[width*.90,len*.34,depth],"hand",0,0,detail);
+ for(let i=0;i<4;i++){let k=(i-1.5)*width*.40,reach=[.23,.29,.28,.22][i];f(.72,[width*.18,len*reach,depth*.55],"hand",k,0)}
+ f(.41,[width*.24,len*.25,depth*.67],"hand",(b.id.endsWith("L")?-1:1)*width*.80,0);
+ break;
+case "thigh":
+ f(.46,[width,len*.46,depth],"thigh");
+ break;
+case "shin":
+ j(o.start,radius);
+ if(/^shin[LR]$/.test(b.id))this.ellipsoid(V.add(o.start,V.mul(world[2],radius*.63)),world,[radius*.81,radius*.92,radius*.48],joint);
+ f(.54,[width,len*.44,depth],"shin");
+ j(o.end,Math.min(width,depth)*.52);
+ break;
 case "foot":f(.51,[width,len*.58,depth],"foot");break;
 default:f(.50,[width,len*.51,depth],"generic");j(o.start,Math.min(width,depth)*.49);j(o.end,Math.min(width,depth)*.45)
 }
 if(sel&&opts.handles){j(o.start,Math.min(width,depth)*.34,[.73,.92,.28]);j(o.end,Math.min(width,depth)*.30,[.73,.92,.28])}
 }
 project(p){let a=transform4(this.vp,[...p,1]);if(a[3]<=0)return null;return [(a[0]/a[3]*.5+.5)*this.canvas.clientWidth,(-a[1]/a[3]*.5+.5)*this.canvas.clientHeight,a[2]/a[3]]}
-pick(x,y){let best=null;for(let o of this.objects){let a=this.project(o.start),b=this.project(o.end);if(!a||!b)continue;let dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1),d=Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t);let p=this.project(V.add(V.mix(o.start,o.end,.5),V.mul(basisAlong(o.dir,o.rot)[0],o.bone.width*(this.last?.rig.scale||1)*(this.last?.rig.width||1)))),m=this.project(V.mix(o.start,o.end,.5));let radius=p&&m?Math.hypot(p[0]-m[0],p[1]-m[1]):14;let threshold=Math.max(18,radius+8);if(d<threshold){let score=d/threshold+(a[2]+b[2])*.1;if(!best||score<best.score)best={id:o.bone.id,score}}}return best?.id||null}
+pick(x,y){let best=null,jointHit=null;const rig=this.last?.rig||{},right=[Math.cos(this.cam.yaw),0,-Math.sin(this.cam.yaw)];for(let o of this.objects){let a=this.project(o.start),b=this.project(o.end);if(!a||!b)continue;
+ const br=jointRadius(o.bone.kind,o.bone.width*(rig.scale||1)*(rig.width||1)*(rig.muscle||1),o.bone.depth*(rig.scale||1)*(rig.muscle||1),jointSize(o.bone));
+ if(br>0){
+  const edge=this.project(V.add(o.start,V.mul(right,br))),pixels=edge?Math.hypot(edge[0]-a[0],edge[1]-a[1]):0;
+  const threshold=Math.max(14,Math.min(32,pixels+6)),d=Math.hypot(x-a[0],y-a[1]);
+  if(d<=threshold){const score=d/threshold+a[2]*.1;if(!jointHit||score<jointHit.score)jointHit={id:o.bone.id,score}}
+ }
+ let dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1),d=Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t);let p=this.project(V.add(V.mix(o.start,o.end,.5),V.mul(basisAlong(o.dir,o.rot)[0],o.bone.width*(this.last?.rig.scale||1)*(this.last?.rig.width||1)))),m=this.project(V.mix(o.start,o.end,.5));let radius=p&&m?Math.hypot(p[0]-m[0],p[1]-m[1]):14;let threshold=Math.max(18,radius+8);if(d<threshold){let score=d/threshold+(a[2]+b[2])*.1;if(!best||score<best.score)best={id:o.bone.id,score}}}return jointHit?.id||best?.id||null}
 orbit(dx,dy){this.cam.yaw-=dx*.009;this.cam.pitch=clamp(this.cam.pitch+dy*.009,-1.47,1.47)}
 // Keep the target plane at the same apparent scale when changing focal length.
 setFov(value){
