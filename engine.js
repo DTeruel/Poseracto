@@ -145,6 +145,16 @@ function groundHeight(rig){const pts=computeRig(rig,true).flatMap(o=>[o.start[1]
 // front/back centerline shift]; each profile is evaluated along the bone.
 const bell=(y,c,w)=>Math.exp(-Math.pow((y-c)/w,2));
 const FORMS={
+ animalTrunk:[2.38,.26,y=>.96+.07*y-.05*bell(y,-.8,.34),y=>.96+.04*y,y=>0],
+ animalSkull:[2.30,.30,y=>1-.20*y,y=>.94-.22*y,y=>0],
+ muzzle:[2.85,.25,y=>.88-.14*y,y=>.93-.10*y,y=>0],
+ animalEar:[2.22,.30,y=>.92-.47*y,y=>.91-.28*y,y=>0],
+ animalTail:[2.10,.33,y=>.82-.44*y,y=>.82-.44*y,y=>0],
+ animalUpper:[2.18,.27,y=>.97-.35*y+.08*bell(y,-.30,.55),y=>.93-.29*y,y=>0],
+ animalLower:[2.21,.26,y=>.80-.38*y,y=>.82-.36*y,y=>0],
+ hoof:[3.35,.20,y=>.91+.13*y,y=>.95+.08*y,y=>0],
+ spiderBody:[2.12,.34,y=>1-.06*y,y=>1-.08*y,y=>0],
+ spiderLeg:[2.0,.29,y=>.82-.32*y,y=>.86-.30*y,y=>0],
  torso:[2.50,.30,y=>.83+.24*y+.18*bell(y,.46,.54),y=>.96+.06*y-.12*bell(y,.87,.27),y=>.018+.018*bell(y,-.25,.68)],
  torsoFeminine:[2.43,.30,y=>.78+.25*y+.18*bell(y,.45,.54),y=>.95+.045*y-.12*bell(y,.87,.27),y=>.018+.035*bell(y,-.18,.7)],
  waist:[2.34,.23,y=>.92-.18*bell(y,.08,.42)+.19*bell(y,-.53,.39)+.16*bell(y,.59,.37),y=>.96-.10*bell(y,0,.62),y=>.02*bell(y,-.45,.65)],
@@ -203,7 +213,7 @@ sphere(){let g=this.gl,a=[],ind=[],rows=20,cols=28;for(let i=0;i<=rows;i++){let 
 formMesh(profile){if(this.meshes[profile])return this.meshes[profile];let g=this.gl,a=[],ind=[],rows=30,cols=40;for(let i=0;i<=rows;i++){let p=i*Math.PI/rows;for(let j=0;j<=cols;j++){let t=j*2*Math.PI/cols,pt=formPoint(profile,p,t),n;if(i===0)n=[0,1,0];else if(i===rows)n=[0,-1,0];else {let dp=V.sub(formPoint(profile,p+.001,t),formPoint(profile,p-.001,t)),dt=V.sub(formPoint(profile,p,t+.001),formPoint(profile,p,t-.001));n=V.norm(V.cross(dt,dp))}a.push(...pt,...n)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){let p=i*(cols+1)+j,q=p+cols+1;ind.push(p,q,p+1,q,q+1,p+1)}let vb=g.createBuffer(),ib=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ind),g.STATIC_DRAW);return this.meshes[profile]={vb,ib,count:ind.length}}
 form(center,axes,size,color,profile){let old=this.mesh;this.mesh=this.formMesh(profile);this.bindMesh();this.ellipsoid(center,axes,size,color);this.mesh=old;this.bindMesh()}
 resize(w,h){if(w&&h){this.canvas.width=w;this.canvas.height=h;return}const el=this.canvas.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);let x=Math.max(1,Math.round(el.width*d)),y=Math.max(1,Math.round(el.height*d));if(this.canvas.width!==x||this.canvas.height!==y){this.canvas.width=x;this.canvas.height=y}}
-resetCamera(rig,neutral=false){const pts=computeRig(rig,neutral).flatMap(o=>[o.start,o.end]);const min=[0,1,2].map(i=>Math.min(...pts.map(p=>p[i]))),max=[0,1,2].map(i=>Math.max(...pts.map(p=>p[i])));const center=V.mix(min,max,.5),height=Math.max(max[1]-min[1],max[0]-min[0],max[2]-min[2]);this.cam.target=center;const aspect=Math.max(.15,this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight));const framing=Math.max(1,.72/aspect);const factor=this.cam.projection==="ortho"?1:Math.tan(Math.PI/8)/Math.tan(cameraFov(this.cam.fov)*Math.PI/360);this.cam.distance=Math.max(.75,Math.max(3,height*1.94)*factor*framing);this.cam.yaw=.20;this.cam.pitch=.06;this.baseDistance=this.cam.distance}
+resetCamera(rig,neutral=false){const pts=computeRig(rig,neutral).flatMap(o=>[o.start,o.end]);const min=[0,1,2].map(i=>Math.min(...pts.map(p=>p[i]))),max=[0,1,2].map(i=>Math.max(...pts.map(p=>p[i])));const center=V.mix(min,max,.5),height=Math.max(max[1]-min[1],max[0]-min[0],max[2]-min[2]);this.cam.target=center;const aspect=Math.max(.15,this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight));const framing=Math.max(1,.72/aspect);const factor=this.cam.projection==="ortho"?1:Math.tan(Math.PI/8)/Math.tan(cameraFov(this.cam.fov)*Math.PI/360);this.cam.distance=Math.max(.75,Math.max(3,height*1.94)*factor*framing);this.cam.yaw=rig.creature==="spider"?.40:["dog","horse","giraffe"].includes(rig.creature)?1.05:.20;this.cam.pitch=rig.creature==="spider"?.62:["dog","horse","giraffe"].includes(rig.creature)?.14:.06;this.baseDistance=this.cam.distance}
 cameraMatrix(){const c=this.cam,eye=V.add(c.target,[Math.sin(c.yaw)*Math.cos(c.pitch)*c.distance,Math.sin(c.pitch)*c.distance,Math.cos(c.yaw)*Math.cos(c.pitch)*c.distance]);this.eye=eye;let aspect=this.canvas.width/Math.max(1,this.canvas.height);let fov=cameraFov(c.fov)*Math.PI/180;const view=lookAt(eye,c.target);const far=Math.max(160,c.distance+100);let projection=c.projection==="ortho"?ortho(c.distance*.77*aspect,c.distance*.77,.05,far):persp(fov,aspect,.05,far);this.vp=mat4mult(projection,view)}
 bindMesh(){let g=this.gl,l=this.loc;g.bindBuffer(g.ARRAY_BUFFER,this.mesh.vb);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,this.mesh.ib);g.enableVertexAttribArray(l.aPos);g.enableVertexAttribArray(l.aNormal);g.vertexAttribPointer(l.aPos,3,g.FLOAT,false,24,0);g.vertexAttribPointer(l.aNormal,3,g.FLOAT,false,24,12)}
 ellipsoid(center,axes,size,color,alpha=1,flat=0){const g=this.gl,l=this.loc,[x,y,z]=axes;let [a,b,c]=size.map(n=>Math.max(.006,n));const model=[...V.mul(x,a),0,...V.mul(y,b),0,...V.mul(z,c),0,...center,1],normal=[...V.mul(x,1/a),...V.mul(y,1/b),...V.mul(z,1/c)];g.uniformMatrix4fv(l.uModel,false,new Float32Array(model));g.uniformMatrix3fv(l.uNormal,false,new Float32Array(normal));g.uniform3fv(l.uColor,color);g.uniform1f(l.uAlpha,alpha);g.uniform1f(l.uFlat,flat);g.drawElements(g.TRIANGLES,this.mesh.count,g.UNSIGNED_SHORT,0)}
@@ -214,6 +224,46 @@ let b=o.bone,style=opts.style||"smooth",sel=opts.selected===b.id&&!opts.clean,sc
 if(b.kind==="foot"){let x=M.apply(o.rot,[1,0,0]);x=V.norm(V.sub(x,V.mul(o.dir,V.dot(x,o.dir))));axes=[x,o.dir,V.norm(V.cross(x,o.dir))]}
 let [x,y,z]=axes;const world=[M.apply(o.rot,[1,0,0]),M.apply(o.rot,[0,1,0]),M.apply(o.rot,[0,0,1])],palette=mannequinPalette(rig),color=sel?V.mix(palette.body,[.74,.90,.38],.35):palette.body,detail=sel?V.mix(palette.detail,[.74,.90,.38],.35):palette.detail,joint=sel?V.mix(palette.joint,[.70,.88,.36],.48):palette.joint,connector=sel?V.mix(palette.connector,[.74,.90,.38],.35):palette.connector,jointScale=jointSize(b),radius=jointRadius(b.kind,width,depth,jointScale),place=(t,xx=0,zz=0)=>V.add(V.mix(o.start,o.end,t),V.add(V.mul(x,xx),V.mul(z,zz))),f=(t,sz,profile,xx=0,zz=0,c=color)=>this.form(place(t,xx,zz),axes,sz,c,profile),e=(t,sz,xx=0,zz=0,c=color)=>this.ellipsoid(place(t,xx,zz),axes,sz,c),j=(p,r,c=joint)=>this.ellipsoid(p,world,[r,r,r],c);
 if(style==="skeleton"){const c=sel?[.79,.94,.44]:[.91,.88,.79];f(.5,[Math.max(.038,width*.20),len*.51,Math.max(.038,depth*.23)],"generic",0,0,c);j(o.start,Math.max(.045,radius?radius*.64:Math.min(width,depth)*.30),c);j(o.end,Math.max(.04,Math.min(width,depth)*.26),c);if(b.kind==="head")f(.5,[width*.77,len*.49,depth*.78],"head",0,0,c);if(b.kind==="chest")for(let i=0;i<4;i++)e(.17+i*.21,[width*(.58+i*.06),len*.085,depth*.72],0,0,c);return}
+// The animal shells are intentionally simple sculpted volumes and
+// reuse the same joints, shading, color and bone selection as the mannequins.
+let animal=true;
+switch(b.animalPart){
+ case "trunk":f(.50,[width,len*.70,depth],"animalTrunk");break;
+ case "animalNeck":f(.45,[width,len*.72,depth],"neck");break;
+ case "skull":f(.43,[width,len*.70,depth],"animalSkull");break;
+ case "muzzle":f(.43,[width,len*.67,depth],"muzzle",0,0,detail);break;
+ case "ear":f(.44,[width,len*.62,depth],"animalEar",0,0,detail);break;
+ case "flop":f(.47,[width,len*.60,depth],"animalTrunk",0,0,detail);break;
+ case "horn":f(.45,[width,len*.62,depth],"animalTail",0,0,connector);j(o.end,Math.min(width,depth)*.91,joint);break;
+ case "animalTail":f(.47,[width,len*.64,depth],"animalTail",0,0,detail);break;
+ case "tailTuft":f(.52,[width*1.35,len*.58,depth*1.45],"animalTail",0,0,connector);break;
+ case "animalUpper":
+  j(o.start,Math.min(width,depth)*.86,joint);
+  f(.47,[width,len*.53,depth],"animalUpper");break;
+ case "animalLower":
+  j(o.start,Math.min(width,depth)*1.20,joint);
+  f(.49,[width,len*.54,depth],"animalLower");
+  j(o.end,Math.min(width,depth)*.68);break;
+ case "paw":
+  f(.36,[width,len*.86,depth],"muzzle",0,0,detail);break;
+ case "hoof":
+  f(.37,[width,len*.83,depth],"hoof",0,0,joint);break;
+ case "spiderThorax":f(.45,[width,len*.72,depth],"spiderBody");break;
+ case "spiderAbdomen":f(.52,[width,len*.63,depth],"spiderBody");break;
+ case "spiderUpper":
+  j(o.start,Math.min(width,depth)*1.3);
+  f(.50,[width,len*.53,depth],"spiderLeg");break;
+ case "spiderLower":
+  j(o.start,Math.min(width,depth)*1.58);
+  f(.51,[width,len*.53,depth],"spiderLeg");
+  j(o.end,Math.min(width,depth)*.75);break;
+ case "spiderFoot":f(.52,[width,len*.57,depth],"animalTail",0,0,joint);break;
+ default:animal=false
+}
+if(animal){
+ if(sel&&opts.handles){j(o.start,Math.max(.037,Math.min(width,depth)*.34),[.73,.92,.28]);j(o.end,Math.max(.03,Math.min(width,depth)*.30),[.73,.92,.28])}
+ return
+}
 switch(b.kind){
 case "pelvis":f(.43,[width,len*.72,depth],"pelvis",0,0,connector);break;
 case "abdomen":f(.49,[width,len*.66,depth],"waist");break;

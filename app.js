@@ -57,7 +57,62 @@ function octopus(){
  }
  rig.bones=bones;rig.desc="Humanoide · 8 brazos · "+bones.length+" huesos";return rig
 }
-const presets=[human("athletic","Adulto atlético","Humano · proporción equilibrada","athletic"),human("adult","Adulto estándar","Humano · complexión media","adult"),human("strong","Adulto musculoso","Humano · torso robusto","strong"),human("slim","Adulto esbelto","Humano · cuerpo delgado","slim"),human("curvy","Adulta curvilínea","Humana · cadera ancha","curvy"),human("heavy","Adulto corpulento","Humano · silueta robusta","heavy"),human("child","Niño","Humano · proporción infantil","child"),human("toddler","Infantil pequeño","Humano · cabeza grande","toddler"),centaur(),octopus()];
+// Creature presets share normal articulated limb kinds so the editor, IK
+// and portable library work exactly as for human models.
+function animalBone(id,name,parent,kind,vector,width,depth,offset,part){
+ const b=bone(id,name,parent,kind,V.norm(vector),V.len(vector),width,depth,offset||[0,0,0]);b.animalPart=part;return b
+}
+function quadruped(species){
+ const cfg={
+  dog:{name:"Perro",H:1.55,body:1.70,split:.48,rump:[.38,.29],chest:[.43,.34],legX:.27,legH:1.33,upper:.67,foreBend:-.13,hindBend:.24,upperW:.135,lowerW:.085,foot:[.13,.105,.23],neck:[0,.43,.38],neckW:.22,head:[0,.06,.40],headW:.23,headD:.19,muzzle:[0,-.04,.28],muzzleW:.125,muzzleD:.14,ear:[.12,-.36,.06],earW:.10,earD:.065,tail1:[0,.26,-.45],tail2:[0,.23,-.27],tailW:.085},
+  horse:{name:"Caballo",H:2.68,body:2.50,split:.49,rump:[.58,.44],chest:[.63,.43],legX:.34,legH:2.41,upper:1.14,foreBend:-.17,hindBend:.37,upperW:.19,lowerW:.10,foot:[.13,.16,.28],neck:[0,.95,.66],neckW:.30,head:[0,-.22,.47],headW:.25,headD:.23,muzzle:[0,-.24,.39],muzzleW:.16,muzzleD:.16,ear:[.07,.28,.05],earW:.085,earD:.06,tail1:[0,-.48,-.31],tail2:[0,-.66,-.19],tailW:.13},
+  giraffe:{name:"Jirafa",H:3.26,body:2.16,split:.48,rump:[.47,.36],chest:[.55,.40],legX:.30,legH:3.00,upper:1.48,foreBend:-.11,hindBend:.32,upperW:.14,lowerW:.075,foot:[.10,.14,.24],neck:[0,1.30,.42],neck2:[0,1.22,.36],neckW:.27,neck2W:.17,head:[0,.02,.47],headW:.20,headD:.15,muzzle:[0,-.07,.27],muzzleW:.105,muzzleD:.12,ear:[.24,.09,.04],earW:.085,earD:.055,tail1:[0,-.40,-.41],tail2:[0,-.37,-.10],tailW:.06}
+ }[species];
+ const b=[],put=(...args)=>{const q=animalBone(...args);b.push(q);return q};
+ const rear=cfg.body*cfg.split,front=cfg.body-rear;
+ put("animalBody","Grupa",null,"generic",[0,0,rear],...cfg.rump,[0,0,-cfg.body*.52],"trunk");
+ put("animalChest","Tórax","animalBody","generic",[0,0,front],...cfg.chest,[0,0,0],"trunk");
+ put("animalNeck","Cuello","animalChest","neck",cfg.neck,cfg.neckW,cfg.neckW*.88,[0,cfg.chest[0]*.37,-front*.28],"animalNeck");
+ let headParent="animalNeck";
+ if(cfg.neck2){put("animalNeck2","Cuello superior",headParent,"neck",cfg.neck2,cfg.neck2W,cfg.neck2W*.91,[0,0,0],"animalNeck");headParent="animalNeck2"}
+ put("animalHead","Cabeza",headParent,"generic",cfg.head,cfg.headW,cfg.headD,[0,0,-.06],"skull");
+ put("animalMuzzle","Hocico","animalHead","generic",cfg.muzzle,cfg.muzzleW,cfg.muzzleD,[0,-.025,-.06],"muzzle");
+ for(const s of [-1,1]){
+  const side=s<0?"izq.":"der.",suffix=s<0?"L":"R";
+  put("animalEar"+suffix,"Oreja "+side,"animalHead","generic",[s*cfg.ear[0],cfg.ear[1],cfg.ear[2]],cfg.earW,cfg.earD,[s*cfg.headD*.69,cfg.headW*.47,-cfg.head[2]*.74],species==="dog"?"flop":"ear");
+  if(species==="giraffe")put("animalHorn"+suffix,"Osicono "+side,"animalHead","generic",[s*.02,.25,-.015],.051,.051,[s*.075,.13,-.32],"horn");
+  for(const f of ["F","B"]){
+   const fore=f==="F",label=(fore?"delantera ":"trasera ")+side,parent=fore?"animalChest":"animalBody",suffix2=f+suffix;
+   const bend=fore?cfg.foreBend:cfg.hindBend;
+   const base=[s*cfg.legX,-(cfg.H-cfg.legH-.16),fore?-front*.20:-rear*.80];
+   const upper=[0,-cfg.upper,bend],lower=[0,-(cfg.legH-cfg.upper),-bend*.78];
+   const id1="animalThigh"+suffix2,id2="animalShin"+suffix2;
+   put(id1,(fore?"Brazo ":"Muslo ")+label,parent,"thigh",upper,cfg.upperW*(fore?.88:1.10),cfg.upperW*1.08,base,"animalUpper");
+   put(id2,(fore?"Carpo ":"Corvejón ")+label,id1,"shin",lower,cfg.lowerW,cfg.lowerW*1.04,[0,0,0],"animalLower");
+   put("animalFoot"+suffix2,(species==="dog"?"Pata ":"Pezuña ")+label,id2,"foot",[0,-.11,cfg.foot[2]],cfg.foot[0],cfg.foot[1],[0,0,0],species==="dog"?"paw":"hoof");
+  }
+ }
+ put("animalTail","Cola","animalBody","generic",cfg.tail1,cfg.tailW,cfg.tailW,[0,cfg.rump[0]*.32,-rear*.91],"animalTail");
+ put("animalTailTip","Punta de la cola","animalTail","generic",cfg.tail2,cfg.tailW*(species==="horse"?.8:.59),cfg.tailW*.63,[0,0,0],species==="horse"?"tailTuft":"animalTail");
+ return {id:species,name:cfg.name,desc:"Cuadrúpedo · "+b.length+" huesos",creature:species,scale:1,width:1,muscle:1,rootHeight:cfg.H,bones:b}
+}
+function spider(){
+ const b=[],put=(...args)=>{const q=animalBone(...args);b.push(q);return q};
+ put("spiderThorax","Cefalotórax",null,"generic",[0,0,.78],.32,.40,[0,0,-.30],"spiderThorax");
+ put("spiderAbdomen","Abdomen","spiderThorax","generic",[0,0,-1.34],.57,.63,[0,.06,-.73],"spiderAbdomen");
+ for(const s of [-1,1])for(let i=0;i<4;i++){
+  const side=s<0?"izq.":"der.",suffix=(i+1)+(s<0?"L":"R"),z=[.92,.34,-.34,-.92][i],x=[.83,1.13,1.13,.83][i],name=(i+1)+" "+side;
+  const upper="spiderThigh"+suffix,lower="spiderShin"+suffix;
+  put(upper,"Pata "+name+" · fémur","spiderThorax","thigh",[s*x,.52,z],.085,.087,[s*.31,-.03,-.12-i*.18],"spiderUpper");
+  put(lower,"Pata "+name+" · tibia",upper,"shin",[s*.58,-1.36,z*.52],.055,.058,[0,0,0],"spiderLower");
+  put("spiderFoot"+suffix,"Punta "+name,lower,"foot",[s*.17,-.09,z*.13],.038,.036,[0,0,0],"spiderFoot");
+ }
+ for(const s of [-1,1]){const side=s<0?"izq.":"der.",id=s<0?"L":"R";
+  put("spiderPalp"+id,"Pedipalpo "+side,"spiderThorax","generic",[s*.15,-.13,.40],.074,.070,[s*.16,-.08,-.03],"spiderUpper");
+ }
+ return {id:"spider",name:"Araña",desc:"Arácnido · 8 patas · "+b.length+" huesos",creature:"spider",scale:1,width:1,muscle:1,rootHeight:1.03,bones:b}
+}
+const presets=[human("athletic","Adulto atlético","Humano · proporción equilibrada","athletic"),human("adult","Adulto estándar","Humano · complexión media","adult"),human("strong","Adulto musculoso","Humano · torso robusto","strong"),human("slim","Adulto esbelto","Humano · cuerpo delgado","slim"),human("curvy","Adulta curvilínea","Humana · cadera ancha","curvy"),human("heavy","Adulto corpulento","Humano · silueta robusta","heavy"),human("child","Niño","Humano · proporción infantil","child"),human("toddler","Infantil pequeño","Humano · cabeza grande","toddler"),centaur(),octopus(),quadruped('dog'),quadruped('horse'),spider(),quadruped('giraffe')];
 const posePresets=[
 {id:"neutral",name:"Neutra",desc:"De pie · relajado",map:{}},
 {id:"tpose",name:"Pose T",desc:"Frontal · brazos extendidos",map:{upperarmL:[0,0,-73.74],upperarmR:[0,0,73.74],forearmL:[0,0,-10.52],forearmR:[0,0,10.52],handL:[0,0,-1.12],handR:[0,0,1.12]}},
@@ -114,7 +169,17 @@ function switchWorkspace(mode){
 $$("[data-workspace]").forEach(b=>b.onclick=()=>switchWorkspace(b.dataset.workspace));
 function rigItems(){return [...presets,...state.rigs]}
 function poseItems(){return [...posePresets,...state.poses]}
-function thumb(item,isPose){if(!isPose&&Array.isArray(item.bones)&&item.bones.filter(b=>b.kind==="upperarm").length===8){
+function thumb(item,isPose){
+ if(!isPose&&["dog","horse","giraffe","spider"].includes(item.creature)){
+ const shapes={
+  dog:'<path d="M5 22Q14 17 25 21L29 16 32 17 34 22 31 25 26 25 24 30 10 30 7 28Z" fill="#b8c2bd" stroke="none"/><path d="M10 28L9 39 M15 28L16 39 M23 28L22 39 M26 26L27 39 M6 23L2 17" stroke-width="2.7"/><path d="M28 17L29 24" stroke-width="3"/>',
+  horse:'<path d="M5 20Q15 16 24 21L27 11 30 8 34 14 33 19 29 18 26 27Q16 31 6 27Z" fill="#b8c2bd" stroke="none"/><path d="M8 26L7 41 M13 27L14 41 M22 27L22 41 M26 25L27 41 M5 21L2 36" stroke-width="2.5"/><path d="M29 10L28 5 M31 10L32 5" stroke-width="1.8"/>',
+  giraffe:'<path d="M5 26Q15 23 24 27L25 9 28 5 34 7 34 11 29 12 27 33 6 33Z" fill="#b8c2bd" stroke="none"/><path d="M8 31L8 45 M13 31L14 45 M22 31L22 45 M26 29L27 45 M5 28L2 35" stroke-width="2"/><path d="M27 6L26 2 M30 6L31 2" stroke-width="1.7"/>',
+  spider:'<ellipse cx="18" cy="27" rx="6.8" ry="10" fill="#b8c2bd" stroke="none"/><ellipse cx="18" cy="16" rx="5.3" ry="5.7" fill="#b8c2bd" stroke="none"/><path d="M14 14L7 8 2 12 M22 14L29 8 34 12 M13 17L6 15 1 21 M23 17L30 15 35 21 M13 19L6 25 2 33 M23 19L30 25 34 33 M14 22L8 34 5 42 M22 22L28 34 31 42" stroke-width="2.1"/>'
+ };
+ return '<svg viewBox="0 0 36 48" aria-hidden="true"><g fill="none" stroke="#b8c2bd" stroke-linecap="round" stroke-linejoin="round">'+shapes[item.creature]+'</g></svg>'
+ }
+ if(!isPose&&Array.isArray(item.bones)&&item.bones.filter(b=>b.kind==="upperarm").length===8){
 return '<svg viewBox="0 0 36 48" aria-hidden="true"><g fill="none" stroke="#b8c2bd" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.7" r="4.3" fill="#b8c2bd" stroke="none"/><path d="M18 11 L18 29" stroke-width="8.5"/><path d="M14 13 L8 10 3 6 M22 13 L28 10 33 6 M14 16.5 L8 16 2.5 15 M22 16.5 L28 16 33.5 15 M14 20 L8 23 3 26 M22 20 L28 23 33 26 M14 23.5 L10 29 7 34 M22 23.5 L26 29 29 34" stroke-width="2.5"/><path d="M16 28 L13 43 M20 28 L23 43" stroke-width="3.5"/></g></svg>'
 }let strong=item.id==="strong",child=item.id==="child",cent=item.id==="centaur",p=isPose?item.id:"",torso=strong?12:child?7:9;const stroke="#b8c2bd",limb=strong?4.8:child?3.3:4;let ly=p==="tpose"?13:p==="action"?18:29,rx=p==="tpose"?31:p==="fight"?28:27;return '<svg viewBox="0 0 36 48" aria-hidden="true"><g fill="none" stroke="'+stroke+'" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="'+(child?8:6)+'" r="'+(child?5.4:4.7)+'" fill="'+stroke+'" stroke="none"/><path d="M18 12 L18 27" stroke-width="'+torso+'"/><path d="M13 14 L'+(p==="tpose"?3:6)+' '+(p==="tpose"?14:ly)+' M23 14 L'+rx+' '+ly+'" stroke-width="'+limb+'"/><path d="M16 27 L'+(p==="action"?7:12)+' 42 M20 27 L'+(p==="action"?29:24)+' 42" stroke-width="'+limb+'"/>'+(cent?'<path d="M18 25 L30 25 M30 25 L31 41 M25 25 L23 40" stroke-width="5"/>':'')+'</g></svg>'}
 function sceneItems(){return state.scenes}
