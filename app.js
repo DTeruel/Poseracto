@@ -444,6 +444,7 @@ canvas.addEventListener("pointerdown",e=>{
  e.preventDefault();canvas.setPointerCapture(e.pointerId)
  const p=local(e);pointers.set(e.pointerId,p)
  if(pointers.size>=2){
+  window.boneHandles?.end();
   if(gesture?.moved&&gesture.kind==="pose"){renderBoneControls();updateTag()}
   const [u,v]=[...pointers.values()]
   gesture={kind:"pinch",dist:V.len(V.sub(u,v)),mid:V.mix(u,v,.5)}
@@ -452,7 +453,8 @@ canvas.addEventListener("pointerdown",e=>{
  const pan=e.shiftKey||e.button===1||e.button===2
  const editing=!pan&&state.tool==="select"&&!e.altKey,b=currentBone()
  const candidate=editing?engine.pick(...p):null,handle=editing&&b?window.boneHandles?.hit(p,b):null
- gesture={kind:pan?"pan":handle||candidate?"pose":"orbit",candidate,handle,b,origin:p,last:p,moved:false,threshold:e.pointerType==="touch"?9:5}
+ gesture={kind:pan?"pan":handle||candidate?"pose":"orbit",candidate,handle,b,origin:p,last:p,moved:false,threshold:handle?(e.pointerType==="touch"?3:2):(e.pointerType==="touch"?9:5)};
+ if(handle)window.boneHandles.begin(handle,p);
 })
 canvas.addEventListener("pointermove",e=>{
  if(state.frozen||!gesture||!pointers.has(e.pointerId))return
@@ -469,7 +471,7 @@ canvas.addEventListener("pointermove",e=>{
  if(gesture.kind==="pose"){
   const {b,handle}=gesture
   if(!b||b!==currentBone()||(!handle&&window.boneHandles&&!window.boneHandles.rotateEnabled()))return
-  if(!gesture.orig){history();gesture.orig=clone(b);if(handle&&state.mode==="pose"&&handle.type==="move")handle.poseMove=capturePoseMove(state.rig,b.id,state.ik)}
+  if(!gesture.orig){history();gesture.orig=clone(b);if(handle&&state.mode==="pose"&&["move","movePlane"].includes(handle.type))handle.poseMove=capturePoseMove(state.rig,b.id,state.ik)}
   if(handle){window.boneHandles.adjust(handle,gesture.orig,delta);return}
   const k=state.mode==="rig"?"rest":"rot";b[k]??=[0,0,0];if(e.ctrlKey||e.metaKey)b[k][1]=clamp(b[k][1]+dx*.7,-180,180)
   else {b[k][2]=clamp(b[k][2]-dx*.6,-180,180);b[k][0]=clamp(b[k][0]+dy*.6,-180,180)}
@@ -479,14 +481,14 @@ canvas.addEventListener("pointermove",e=>{
 })
 function finishPointer(e){
  if(!pointers.delete(e.pointerId)||pointers.size)return
- const g=gesture;gesture=null
+ const g=gesture;gesture=null;window.boneHandles?.end();
  if(g?.kind!=="pose")return
- if(e.type==="pointerup"&&!state.frozen&&!g.moved&&g.candidate&&V.len(V.sub(local(e),g.origin))<g.threshold)selectBone(g.candidate)
+ if(e.type==="pointerup"&&!state.frozen&&!g.moved&&!g.handle&&g.candidate&&V.len(V.sub(local(e),g.origin))<g.threshold)selectBone(g.candidate)
  else if(g.moved){renderBoneControls();updateTag();persist()}
 }
 for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,finishPointer)
 canvas.addEventListener("wheel",e=>{if(state.frozen||!engine)return;e.preventDefault();engine.zoom(Math.exp(e.deltaY*.0012));requestRender()},{passive:false});canvas.addEventListener("contextmenu",e=>e.preventDefault());
-$("#freezeBtn").onclick=()=>{state.frozen=true;closePanels();document.body.classList.add("frozen");if(document.documentElement.requestFullscreen&&!document.fullscreenElement){try{let p=document.documentElement.requestFullscreen();if(p?.catch)p.catch(()=>{})}catch{}}requestRender();setTimeout(requestRender,80)};const unlock=$("#unlock");let unlockStart=0,unlockRAF=0;
+$("#freezeBtn").onclick=()=>{window.boneHandles?.end();state.frozen=true;closePanels();document.body.classList.add("frozen");if(document.documentElement.requestFullscreen&&!document.fullscreenElement){try{let p=document.documentElement.requestFullscreen();if(p?.catch)p.catch(()=>{})}catch{}}requestRender();setTimeout(requestRender,80)};const unlock=$("#unlock");let unlockStart=0,unlockRAF=0;
 function releaseUnlock(){cancelAnimationFrame(unlockRAF);unlockStart=0;unlock.querySelector(".unlock-fill").style.width="0%"}function unlockNow(){releaseUnlock();state.frozen=false;document.body.classList.remove("frozen");if(document.fullscreenElement&&document.exitFullscreen){try{let p=document.exitFullscreen();if(p?.catch)p.catch(()=>{})}catch{}}requestRender();setTimeout(requestRender,80);notify("Vista desbloqueada")}
 unlock.addEventListener("pointerdown",e=>{e.preventDefault();unlock.setPointerCapture(e.pointerId);unlockStart=performance.now();let run=t=>{if(!unlockStart)return;let p=Math.min(1,(t-unlockStart)/1300);unlock.querySelector(".unlock-fill").style.width=p*100+"%";if(p>=1)unlockNow();else unlockRAF=requestAnimationFrame(run)};unlockRAF=requestAnimationFrame(run)});unlock.addEventListener("pointerup",releaseUnlock);unlock.addEventListener("pointercancel",releaseUnlock);unlock.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();unlockNow()}});
 document.addEventListener("keydown",e=>{if(state.frozen){if(e.key==="Escape")unlockNow();return}if(["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName)||dialog.open)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?$("#redo").click():$("#undo").click()}else if(e.key.toLowerCase()==="f")$("#freezeBtn").click();else if(e.key.toLowerCase()==="p")setTool("select");else if(e.key.toLowerCase()==="g")$("#toggleGrid").click();});
