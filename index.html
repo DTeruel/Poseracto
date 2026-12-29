@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=8"><style>
+.view-actions{display:flex;flex-direction:column;margin:12px 0 7px;background:#171d26ed;border:1px solid #ffffff24;border-radius:11px;gap:3px;padding:4px}
+.view-actions button{width:78px;height:53px;color:#cad3dc;border-radius:7px;display:grid;place-content:center;justify-items:center;gap:3px;font-size:12px}
+.view-actions button.active{background:#35413b;color:var(--accent)}
+.view-actions svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:600px),(max-height:620px){.view-actions{flex-direction:row;margin-top:5px}.view-actions button{width:44px;height:44px}.view-actions span{display:none}}
+</style></head>
 <body>
 <header class="topbar">
   <div class="brand"><div class="logo"><span></span><i></i><b></b></div><div>Poser<span>acto</span><small>ESTUDIO 3D</small></div></div>
@@ -26,10 +32,10 @@
       <button id="selectTool" class="tool active" title="Posar / seleccionar"><b>⌖</b><span>Posar</span></button>
       <button id="orbitTool" class="tool" title="Orbitar cámara"><b>⟳</b><span>Orbitar</span></button>
       <button id="panTool" class="tool" title="Mover cámara"><b>✥</b><span>Mover</span></button>
-      <button id="resetCamera" class="tool" title="Centrar cámara"><b>⛶</b><span>Centrar</span></button>
-      <button id="toggleGrid" class="tool active" title="Mostrar suelo"><b>▦</b><span>Suelo</span></button>
     </div>
-    <div class="view-controls"><canvas id="nav3" aria-label="Orientación 3D"></canvas><select id="projection" hidden><option value="persp">Perspectiva</option><option value="ortho">Ortográfica</option></select><button id="proj"></button><button id="showInspector" class="ico mobile-only" aria-label="Abrir propiedades">☷</button></div>
+    <div class="view-controls"><canvas id="nav3" aria-label="Orientación 3D"></canvas><select id="projection" hidden><option value="persp">Perspectiva</option><option value="ortho">Ortográfica</option></select><button id="proj"></button><div class="view-actions" role="group" aria-label="Controles de vista">
+<button id="resetCamera" title="Centrar cámara" aria-label="Centrar cámara"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg><span>Centrar</span></button>
+<button id="toggleGrid" class="active" title="Cuadrícula" aria-label="Cuadrícula"><svg viewBox="0 0 24 24"><path d="M6 5h12l4 14H2zM10 5 9 19m5-14 1 14M5 9h14M4 14h16"/></svg><span>Cuadrícula</span></button></div><button id="showInspector" class="ico mobile-only" aria-label="Abrir propiedades">☷</button></div>
     <div id="selectedTag" class="selected-tag"><span class="tag-dot"></span><span>Sin selección</span></div>
     <div class="stage-bottom"><div class="stage-status"><span>⌖</span> <span id="hint">Toca un hueso para seleccionarlo · Arrastra el fondo para orbitar</span></div><div class="zoom"><button id="zoomOut" aria-label="Alejar">−</button><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="Acercar">+</button></div></div>
     <button id="unlock" class="unlock" aria-label="Mantén pulsado para desbloquear"><span class="unlock-fill"></span><span>⌑ Mantén pulsado para desbloquear</span></button>
@@ -40,7 +46,7 @@
       <section class="section"><div class="section-head"><h3>Figura</h3><span id="boneCount" class="mini muted"></span></div><div class="range" id="bodyControls"></div></section>
       <section class="section"><div class="section-head"><h3>Huesos</h3><button id="addBone" class="small accent">+ Añadir</button></div><div class="bone-tree" id="boneTree"></div></section>
       <section class="section" id="boneSection"><div class="section-head"><h3 id="boneTitle">Transformación</h3><button id="resetBone" class="text-btn">Restaurar</button></div><div id="boneControls"></div></section>
-      <section class="section background-section"><div class="section-head"><h3>Fondo</h3><input type="color" id="bgPicker" value="#262c34" aria-label="Color de fondo"></div><div class="swatches"><button style="--sw:#262c34" data-color="#262c34" class="active" aria-label="Gris oscuro"></button><button style="--sw:#5c6670" data-color="#5c6670" aria-label="Gris"></button><button style="--sw:#d8d5cb" data-color="#d8d5cb" aria-label="Crema"></button><button style="--sw:#ffffff" data-color="#ffffff" aria-label="Blanco"></button><button style="--sw:#15211f" data-color="#15211f" aria-label="Verde oscuro"></button><button style="--sw:#31445e" data-color="#31445e" aria-label="Azul"></button><button style="--sw:#351f2a" data-color="#351f2a" aria-label="Burdeos"></button></div><label class="switch-row"><input type="checkbox" id="ground"> <span>Plano de suelo</span></label></section>
+      <section class="section background-section"><div class="section-head"><h3>Fondo</h3><input type="color" id="bgPicker" value="#262c34" aria-label="Color de fondo"></div><div class="swatches"><button style="--sw:#262c34" data-color="#262c34" class="active" aria-label="Gris oscuro"></button><button style="--sw:#5c6670" data-color="#5c6670" aria-label="Gris"></button><button style="--sw:#d8d5cb" data-color="#d8d5cb" aria-label="Crema"></button><button style="--sw:#ffffff" data-color="#ffffff" aria-label="Blanco"></button><button style="--sw:#15211f" data-color="#15211f" aria-label="Verde oscuro"></button><button style="--sw:#31445e" data-color="#31445e" aria-label="Azul"></button><button style="--sw:#351f2a" data-color="#351f2a" aria-label="Burdeos"></button></div><label class="switch-row"><input type="checkbox" id="ground"> <span>Cuadrícula del suelo</span></label></section>
     </div>
     <div class="inspector-bottom"><button id="resetPose" class="button secondary full">Restablecer pose neutra</button></div>
   </aside>
@@ -48,5 +54,5 @@
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js"></script><script src="app.js"></script>
-<script src="gizmo.js"></script></body></html>
+<script src="engine.js?v=8"></script><script src="app.js?v=8"></script>
+<script src="gizmo.js?v=8"></script></body></html>
