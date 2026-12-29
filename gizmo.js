@@ -9,18 +9,20 @@ function plane(v){let {yaw:a,pitch:b}=engine.cam;return [V.dot(v,[Math.cos(a),0,
 function spread(v,i){let d=plane(v);return V.len(d)<.42?[[.76,.65],[-.65,-.76],[-.72,.69]][i]:V.norm(d)}
 const bar=$(".stage-tools")
 bar.setAttribute("role","group");bar.setAttribute("aria-label","Herramientas de huesos")
-let flags=0
-try{let v=Number(localStorage.getItem("poseracto-gizmo"));if(Number.isInteger(v)&&v>=0&&v<=7)flags=v}catch{}
+let flags=0,lastMode=null
+function readFlags(mode){try{let raw=localStorage.getItem("poseracto-gizmo-"+mode)??localStorage.getItem("poseracto-gizmo"),v=raw===null?0:Number(raw);if(Number.isInteger(v)&&v>=0&&v<=7)return mode==="rig"?v:v&2}catch{}return 0}
 function refresh(){
+ if(lastMode!==state.mode){lastMode=state.mode;flags=readFlags(lastMode)}
  [...bar.querySelectorAll("[data-mask]")].forEach(el=>{
  const m=Number(el.dataset.mask),active=m?!!(flags&m):flags===0
- el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active))
+ el.hidden=state.mode==="pose"&&(m===1||m===4);el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active))
  })
  hits=[];requestRender()
 }
 function choose(mask){
+ if(state.mode==="pose"&&(mask===1||mask===4))return;
  flags=mask?flags^mask:0
- try{localStorage.setItem("poseracto-gizmo",String(flags))}catch{}
+ try{localStorage.setItem("poseracto-gizmo-"+state.mode,String(flags))}catch{}
  refresh()
 }
 $("#selectTool").dataset.mask=0;$("#selectTool").onclick=()=>choose(0)
@@ -82,14 +84,15 @@ nav.onpointermove=e=>{if(!spin)return;let [x,y]=V.sub(pos(nav,e),spin.p);engine.
 nav.onpointerup=e=>{if(!spin)return;let p=pos(nav,e);if(V.len(V.sub(p,spin.p))<6){let v=views.slice().sort((a,b)=>V.len(V.sub(a.p,p))-V.len(V.sub(b.p,p))).find(t=>V.len(V.sub(t.p,p))<20);if(v){let {i,sign:s}=v;engine.cam.yaw=i===0?s*Math.PI/2:i===2&&s<0?Math.PI:0;engine.cam.pitch=i===1?s*1.5707:0;notify((s>0?["Derecha","Superior","Frontal"]:["Izquierda","Inferior","Trasera"])[i])}else $("#proj").click();requestRender()}spin=null}
 nav.onpointercancel=()=>spin=null
 window.boneHandles={
+ refreshMode(){if(lastMode!==state.mode)refresh()},
  hit(p,b){return hits.filter(t=>t.b===b).map(t=>({...t,dist:V.len(V.sub(p,t.pt))/t.rad})).filter(t=>t.dist<1).sort((a,b)=>a.dist-b.dist)[0]},
  rotateEnabled(){return !!(flags&2)},
  adjust(handle,orig,delta){
- let {b,k,i,d,type,parent}=handle,t=V.dot(delta,d)
+ let {b,k,i,d,type,parent}=handle,t=V.dot(delta,d);if(state.mode==="pose"&&type!=="rotate")return;
  if(type==="rotate"){b[k]??=[0,0,0];b[k][i]=Math.round(((orig[k]?.[i]||0)+t*.85+180)%360+360)%360-180}
 else if(type==="move"){let u=M.apply(parent,axes[i]);u[0]*=state.rig.width;let len=Math.max(.35,V.len(plane(u)));b.offset[i]=clamp(orig.offset[i]+t*(engine.viewSpan?.()??engine.cam.distance*.82)/(canvas.clientHeight*state.rig.scale*len),-2.5,2.5)}
 else ["width","length","depth"].forEach((key,j)=>{if(type==="uniform"||i===j)b[key]=clamp(orig[key]*Math.exp(t*.009),j===1?.06:.02,j===1?3.8:1.5)})
 $("#selectedTag").lastElementChild.textContent=b.name+" · "+({rotate:"Girar",move:"Mover",scale:"Escalar",uniform:"Escala uniforme"})[type]+(type==="uniform"?"":" "+"XYZ"[i]);changed()
 }}
-const old=updateTag;updateTag=()=>{old();if(state.tool==="select")$("#hint").textContent="Flechas para mover · Aros para girar · Cuadrados para escalar";requestRender()};updateTag()
+const old=updateTag;updateTag=()=>{old();if(state.tool==="select")$("#hint").textContent=state.mode==="rig"?"Flechas para mover · Aros para girar · Cuadrados para escalar":"Aros para rotar la pose · Arrastra el fondo para orbitar";requestRender()};updateTag()
 })()

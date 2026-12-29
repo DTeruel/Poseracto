@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=25"><script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=26"><script>
 /* Stable entry URL: compare the deployed HTML release without using the
    browser cache. The stylesheet's v= is the release identifier; bump it
    together with the script URLs on every release. */
@@ -153,6 +153,19 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 .material-control input[type=color]{height:32px;width:40px;border:0;background:none;border-radius:6px;padding:0;cursor:pointer}
 .material-swatches{gap:7px}
 .material-swatches button{flex:none}
+
+.workspace-nav{flex:none;min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;position:relative;gap:12px;padding:4px 12px;background:#131820;border-bottom:1px solid var(--edge);z-index:5}
+.workspace-tabs{display:flex;gap:3px;padding:3px;border:1px solid #39424f;border-radius:10px;background:#10151d}
+.workspace-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;border-radius:7px;padding:0 15px;color:#aab5c2;white-space:nowrap;font-size:13px;font-weight:700}
+.workspace-tabs svg{width:20px;height:20px;flex:none}
+.workspace-tabs button.active{background:#d1f45f;color:#151c12}
+.workspace-character{position:absolute;left:16px;max-width:calc(50% - 155px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px}
+#poseLibraryTabs[hidden],#figureSection[hidden],#backgroundSection[hidden],#poseBottom[hidden],#addBone[hidden],.stage-tools .tool[hidden],.frozen .workspace-nav{display:none!important}
+#updateAvailable{top:128px}
+@media(min-width:851px){.workspace-character{display:none}}
+@media(max-width:600px){.workspace-nav{padding:3px 6px;min-height:46px}.workspace-tabs{width:min(100%,360px)}.workspace-tabs button{flex:1;padding:0 8px;min-height:36px}.workspace-character{display:none}}
+@media(pointer:coarse){.workspace-tabs button{min-height:44px}}
+@media(max-height:430px){.workspace-nav{min-height:38px;padding:2px}.workspace-tabs button{min-height:32px}.workspace-tabs{padding:2px}}
 </style></head>
 <body>
 <header class="topbar">
@@ -161,11 +174,18 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
   <div class="project-name"><span class="saved-dot"></span><span id="currentName">Adulto atlético</span><span class="muted mini"> · Local</span></div>
   <div class="top-actions"><button id="transferBtn" class="button secondary"><span class="wide">Importar /</span> biblioteca</button><button id="freezeBtn" class="button secondary" title="Vista limpia a pantalla completa"><span class="lock-icon">⛶</span> Congelar</button><button id="exportBtn" class="button accent">Exportar <span class="wide">PNG</span></button></div>
 </header>
+<nav class="workspace-nav" aria-label="Espacio de trabajo">
+ <div class="workspace-tabs" role="group" aria-label="Modo de edición">
+  <button type="button" data-workspace="rig" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7m-6-4 6-1 6 1M9 21l3-6 3 6"/></svg>Crear personaje</button>
+  <button type="button" data-workspace="pose" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="5" r="2.5"/><path d="m13 8-3 7 6 1 4 5m-10-6-4 6M12 10l-6-2-3-4m9 6 6 1 3-4"/></svg>Posar</button>
+ </div>
+ <span id="workspaceCharacter" class="workspace-character"></span>
+</nav>
 <button id="updateAvailable" class="button accent" type="button" title="Actualiza cuando termines de editar; se conserva tu biblioteca local" hidden>Actualizar Poseracto</button>
 <main id="workspace">
   <aside class="library panel" id="libraryPanel">
-    <div class="panel-top"><div><p class="eyebrow">BIBLIOTECA</p><h2>Tus referencias</h2></div><button class="ico tablet-close" id="closeLibrary" aria-label="Plegar biblioteca">‹</button></div>
-    <div class="tabs"><button class="active" data-library="rigs">Esqueletos</button><button data-library="poses">Poses</button></div>
+    <div class="panel-top"><div><p class="eyebrow">BIBLIOTECA</p><h2 id="libraryTitle">Personajes</h2></div><button class="ico tablet-close" id="closeLibrary" aria-label="Plegar biblioteca">‹</button></div>
+    <div class="tabs" id="poseLibraryTabs" hidden><button data-library="poses">Poses</button><button data-library="scenes">Escenas</button></div>
     <div class="lib-toolbar"><div class="searchwrap"><span>⌕</span><input id="librarySearch" placeholder="Buscar…" aria-label="Buscar referencias"></div><button id="newItem" class="square accent" title="Crear nuevo" aria-label="Crear nuevo">+</button></div>
     <div id="libraryList" class="library-list"></div>
     <div class="library-bottom"><button id="saveItem" class="button accent full">Guardar…</button><button id="transferBottom" class="button secondary full">Importar / exportar biblioteca</button><p class="mini muted">Guardado en este dispositivo · <span id="releaseLabel"></span></p></div>
@@ -185,21 +205,21 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
     <button id="unlock" class="unlock" aria-label="Mantén pulsado para desbloquear"><span class="unlock-fill"></span><span>⌑ Mantén pulsado para desbloquear</span></button>
   </section>
   <aside class="inspector panel" id="inspectorPanel">
-    <div class="panel-top"><div><p class="eyebrow">EDITOR</p><h2>Propiedades</h2></div><button class="ico tablet-close" id="closeInspector" aria-label="Plegar propiedades">›</button></div>
+    <div class="panel-top"><div><p class="eyebrow">EDITOR</p><h2 id="inspectorTitle">Propiedades</h2></div><button class="ico tablet-close" id="closeInspector" aria-label="Plegar propiedades">›</button></div>
     <div class="inspector-scroll">
-      <section class="section"><div class="section-head"><h3>Figura</h3><span id="boneCount" class="mini muted"></span></div><div class="range" id="bodyControls"></div></section>
+      <section class="section" id="figureSection"><div class="section-head"><h3>Figura</h3><span id="boneCount" class="mini muted"></span></div><div class="range" id="bodyControls"></div></section>
       <section class="section"><div class="section-head"><h3>Huesos</h3><button id="addBone" class="small accent">+ Añadir</button></div><div class="bone-tree" id="boneTree"></div></section>
       <section class="section" id="boneSection"><div class="section-head"><h3 id="boneTitle">Transformación</h3><button id="resetBone" class="text-btn">Restaurar</button></div><div id="boneControls"></div></section>
-      <section class="section background-section"><div class="section-head"><h3>Fondo</h3><input type="color" id="bgPicker" value="#262c34" aria-label="Color de fondo"></div><div class="swatches"><button style="--sw:#262c34" data-color="#262c34" class="active" aria-label="Gris oscuro"></button><button style="--sw:#5c6670" data-color="#5c6670" aria-label="Gris"></button><button style="--sw:#d8d5cb" data-color="#d8d5cb" aria-label="Crema"></button><button style="--sw:#ffffff" data-color="#ffffff" aria-label="Blanco"></button><button style="--sw:#15211f" data-color="#15211f" aria-label="Verde oscuro"></button><button style="--sw:#31445e" data-color="#31445e" aria-label="Azul"></button><button style="--sw:#351f2a" data-color="#351f2a" aria-label="Burdeos"></button></div><label class="switch-row"><input type="checkbox" id="ground"> <span>Cuadrícula del suelo</span></label></section>
+      <section class="section background-section" id="backgroundSection"><div class="section-head"><h3>Fondo</h3><input type="color" id="bgPicker" value="#262c34" aria-label="Color de fondo"></div><div class="swatches"><button style="--sw:#262c34" data-color="#262c34" class="active" aria-label="Gris oscuro"></button><button style="--sw:#5c6670" data-color="#5c6670" aria-label="Gris"></button><button style="--sw:#d8d5cb" data-color="#d8d5cb" aria-label="Crema"></button><button style="--sw:#ffffff" data-color="#ffffff" aria-label="Blanco"></button><button style="--sw:#15211f" data-color="#15211f" aria-label="Verde oscuro"></button><button style="--sw:#31445e" data-color="#31445e" aria-label="Azul"></button><button style="--sw:#351f2a" data-color="#351f2a" aria-label="Burdeos"></button></div><label class="switch-row"><input type="checkbox" id="ground"> <span>Cuadrícula del suelo</span></label></section>
     </div>
-    <div class="inspector-bottom"><button id="resetPose" class="button secondary full">Restablecer pose neutra</button></div>
+    <div class="inspector-bottom" id="poseBottom"><button id="resetPose" class="button secondary full">Restablecer pose neutra</button></div>
   </aside>
 </main>
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=25"></script><script src="app.js?v=25"></script>
-<script src="gizmo.js?v=25"></script><script>
+<script src="engine.js?v=26"></script><script src="app.js?v=26"></script>
+<script src="gizmo.js?v=26"></script><script>
 (()=>{
  const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
  let frame
