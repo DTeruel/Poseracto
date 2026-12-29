@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=20"><style>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=21"><style>
 .history{align-items:center}.split{width:1px;height:24px;margin:0 6px;background:#414b57}
 #toggleGrid,#resetCamera{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;color:#cad3dc;padding:0}
 #toggleGrid.active{background:#35413b;color:var(--accent)}
@@ -22,7 +22,9 @@
 .stage-tools>.tool{flex:none}
 #stage .stage-tools>.tool{width:74px;height:60px;min-height:60px;gap:4px;padding:0;font-size:12px}
 #stage .tool.active{background:#343f31;color:var(--accent);box-shadow:inset 0 0 0 1px #bde84b55}
-#selectedTag{bottom:80px}
+#stage #selectedTag{bottom:22px;max-width:calc(100% - 120px)}
+#selectedTag>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){#stage #selectedTag{bottom:19px}}
 #proj{background:#161c2580;border:none;font-size:12px;height:34px;width:78px;border-radius:12px}
 #nav3{height:108px;width:108px}
 .view-controls{gap:0}
@@ -116,8 +118,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=20"></script><script src="app.js?v=20"></script>
-<script src="gizmo.js?v=20"></script><script>
+<script src="engine.js?v=21"></script><script src="app.js?v=21"></script>
+<script src="gizmo.js?v=21"></script><script>
 (()=>{
  const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
  let frame
