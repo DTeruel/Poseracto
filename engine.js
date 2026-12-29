@@ -18,10 +18,28 @@ function persp(fov,aspect,n,f){const s=1/Math.tan(fov/2);return [s/aspect,0,0,0,
 function ortho(w,h,n,f){return [2/w,0,0,0,0,2/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1]}
 function basisAlong(dir,rot){let y=V.norm(dir),ref=V.norm(M.apply(rot,[0,0,1]));if(Math.abs(V.dot(ref,y))>.94)ref=M.apply(rot,[1,0,0]);let x=V.norm(V.cross(y,ref)),z=V.norm(V.cross(x,y));return [x,y,z]}
 function computeRig(rig,neutral=false){const out={},order=[];const byId=new Map(rig.bones.map(b=>[b.id,b]));let visiting=new Set();function solve(b){if(out[b.id])return out[b.id];if(visiting.has(b.id))return null;visiting.add(b.id);const parent=byId.has(b.parent)?solve(byId.get(b.parent)):null;let prev=parent?.rot||M.id(),rot=M.mul(prev,M.mul(M.rot(b.rest||[0,0,0]),M.rot(neutral?[0,0,0]:(b.rot||[0,0,0]))));let scale=rig.scale||1;let start=V.add(parent?parent.end:[0,rig.rootHeight||2.43,0],M.apply(prev,b.offset||[0,0,0]));let dir=V.norm(M.apply(rot,b.dir||[0,1,0]));let end=V.add(start,V.mul(dir,b.length));let o={bone:b,start,end,rot,dir};out[b.id]=o;order.push(o);visiting.delete(b.id);return o}rig.bones.forEach(solve);let s=rig.scale||1;let width=rig.width||1;for(let o of order){for(let k of ["start","end"]){o[k]=o[k].map((n,i)=>n*s*(i===0?width:1));}o.dir=V.norm(V.sub(o.end,o.start));}return order}
-const FORM_PROFILES={
- torso:[3.25,2.6,.24], waist:[3.5,2.5,.06], pelvis:[2.9,2.4,.15], bust:[3.1,2.75,.12],
- arm:[4.2,2.5,-.24], forearm:[3.8,2.3,-.36], thigh:[4.7,2.6,-.26], shin:[4.0,2.4,-.37],
- head:[2.85,2.35,.20], shoulder:[3.2,2.2,.04], hand:[4.1,2.5,-.22], foot:[3.3,2.6,.13], neck:[4.6,2.1,0], generic:[4.4,2.4,-.10]
+// Original smooth procedural sculpt profiles. The cross sections use
+// a round cap envelope and broad, continuously differentiable volume
+// changes rather than stretched primitives or stacked muscle spheres.
+// [cross-section roundness, cap exponent, lateral profile, depth profile,
+// front/back centerline shift]; each profile is evaluated along the bone.
+const bell=(y,c,w)=>Math.exp(-Math.pow((y-c)/w,2));
+const FORMS={
+ torso:[2.50,.30,y=>.83+.24*y+.18*bell(y,.46,.54),y=>.96+.06*y-.12*bell(y,.87,.27),y=>.018+.018*bell(y,-.25,.68)],
+ torsoFeminine:[2.43,.30,y=>.78+.25*y+.18*bell(y,.45,.54),y=>.95+.045*y-.12*bell(y,.87,.27),y=>.018+.035*bell(y,-.18,.7)],
+ waist:[2.34,.23,y=>.98-.16*bell(y,.06,.52)+.06*y*y,y=>.96-.10*bell(y,0,.62),y=>.02*bell(y,-.45,.65)],
+ pelvis:[2.45,.33,y=>.96+.26*y-.09*bell(y,-.70,.30),y=>.96+.07*y-.05*bell(y,.72,.48),y=>-.055*bell(y,.03,.72)+.035*bell(y,-.72,.35)],
+ head:[2.32,.34,y=>.96+.14*y-.07*bell(y,-.72,.43),y=>.99+.09*y-.055*bell(y,-.80,.36),y=>.055-.11*y-.035*bell(y,.38,.55)],
+ shoulder:[2.14,.36,y=>1-.10*y,y=>.98-.08*y,y=>0],
+ arm:[2.20,.32,y=>.93-.29*y+.08*bell(y,-.36,.52),y=>.91-.28*y+.095*bell(y,-.35,.55),y=>.028*bell(y,-.28,.6)],
+ forearm:[2.14,.32,y=>.82-.36*y+.17*bell(y,-.44,.50),y=>.86-.32*y+.13*bell(y,-.38,.50),y=>-.045*bell(y,-.40,.73)],
+ thigh:[2.25,.30,y=>.93-.29*y+.09*bell(y,-.50,.55),y=>.95-.28*y+.07*bell(y,-.46,.60),y=>-.035*bell(y,-.38,.62)+.025*bell(y,.62,.40)],
+ shin:[2.13,.32,y=>.77-.35*y+.21*bell(y,-.39,.52),y=>.75-.36*y+.22*bell(y,-.42,.51),y=>-.15*bell(y,-.38,.62)],
+ hand:[2.59,.30,y=>.93+.04*y+.08*bell(y,.06,.65),y=>.94-.12*y,y=>0],
+ finger:[2.04,.38,y=>.94-.12*y,y=>.98-.15*y,y=>.05*bell(y,.48,.54)],
+ neck:[2.13,.24,y=>.88-.06*y+.08*bell(y,-.64,.42),y=>.94-.05*y,y=>0],
+ foot:[2.55,.29,y=>.83+.23*y+.15*bell(y,.49,.42),y=>.87-.34*y+.13*bell(y,-.4,.6),y=>.08+.11*y-.055*bell(y,-.25,.5)],
+ generic:[2.20,.33,y=>.96-.10*y,y=>.96-.10*y,y=>0]
 };
 // Simple matte mannequin materials. Articulations are a darker tone,
  // not separate muscles. Palette and joint dimensions remain rig-independent.
@@ -36,16 +54,33 @@ function jointRadius(kind,width,depth,size=1){
  const factor=kind==="upperarm"?.94:kind==="forearm"?.90:kind==="shin"?.92:0;
  return factor*Math.min(width,depth)*size;
 }
-function formPoint(profile,t,theta){const [p,q,taper]=FORM_PROFILES[profile]||FORM_PROFILES.generic,y=Math.cos(t),r=Math.pow(Math.max(0,1-Math.pow(Math.abs(y),p)),1/p)*(1+taper*y),pow=x=>Math.sign(x)*Math.pow(Math.abs(x),2/q);const z=r*pow(Math.sin(theta));return [r*pow(Math.cos(theta)),y,profile==="foot"?Math.min(z,.64):z]}
+function formPoint(profile,t,theta){
+ const [q,p,wx,wz,offset]=FORMS[profile]||FORMS.generic,y=clamp(Math.cos(t),-1,1),cc=Math.cos(theta),ss=Math.sin(theta),pow=v=>Math.sign(v)*Math.pow(Math.abs(v),2/q);
+ const envelope=Math.pow(Math.max(0,1-y*y),p),rx=envelope*wx(y),rz=envelope*wz(y),shift=offset(y);
+ let x=rx*pow(cc),z=shift+rz*pow(ss);
+ // A gently flattened facial plane and integrated chest volumes; no
+ // separate bust spheres or facial details. Continuous all-around geometry.
+ if(profile==="head"&&ss>0){
+  const plane=.93-.12*bell(y,-.40,.38);
+  z=shift+rz*(pow(ss)*.86+Math.min(pow(ss),plane)*.14);
+ }
+ if(profile==="torsoFeminine"&&ss>0){
+  const b=bell(y,.02,.50)*bell(Math.abs(cc),.42,.34);
+  z+=rz*.31*b*Math.pow(ss,1.4);
+ }
+ if(profile==="foot")z=Math.min(z,.65);
+ let py=y;if(profile==="pelvis")py-=.10*envelope*Math.max(0,ss)*bell(y,-.40,.55)*(1-Math.abs(cc));if(profile==="torso"||profile==="torsoFeminine")py-=.14*envelope*Math.pow(Math.abs(cc),1.5)*bell(y,.63,.40);
+ return [x,py,z]
+}
 function convexHull(points){const p=points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(p.length<=3)return p;const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);let l=[],u=[];for(let x of p){while(l.length>1&&cross(l[l.length-2],l[l.length-1],x)<=0)l.pop();l.push(x)}for(let i=p.length-1;i>=0;i--){let x=p[i];while(u.length>1&&cross(u[u.length-2],u[u.length-1],x)<=0)u.pop();u.push(x)}l.pop();u.pop();return l.concat(u)}
 class PoseEngine{
 constructor(canvas){this.canvas=canvas;this.gl=canvas.getContext("webgl",{antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:false});if(!this.gl)throw Error("WebGL no disponible");const gl=this.gl;this.mesh=this.sphere();this.meshes={};this.lineBuffer=gl.createBuffer();this.program=this.makeProgram(
 'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uModel; uniform mat4 uVP; uniform mat3 uNormal; varying vec3 vNorm; varying vec3 vWorld; void main(){vec4 w=uModel*vec4(aPos,1.0); vWorld=w.xyz; vNorm=normalize(uNormal*aNormal); gl_Position=uVP*w;}',
-'precision mediump float; varying vec3 vNorm; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uEye; uniform float uAlpha; uniform float uFlat; void main(){vec3 n=normalize(vNorm); vec3 e=normalize(uEye-vWorld); vec3 light=normalize(vec3(-3.0,5.0,5.0)-vWorld*.15); float d=max(dot(n,light),0.0); float fill=max(dot(n,normalize(vec3(4.,2.,-3.))),0.0); float rim=pow(1.0-max(dot(n,e),0.0),2.2); float spec=pow(max(dot(n,normalize(light+e)),0.0),30.0); vec3 c=uColor*(0.47+0.52*d+0.13*fill)+vec3(0.10)*rim+vec3(0.045)*spec; gl_FragColor=vec4(mix(c,uColor,uFlat),uAlpha);}'
+'precision mediump float; varying vec3 vNorm; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uEye; uniform float uAlpha; uniform float uFlat; void main(){vec3 n=normalize(vNorm); vec3 e=normalize(uEye-vWorld); vec3 light=normalize(vec3(-3.0,5.0,5.0)-vWorld*.15); float d=max(dot(n,light),0.0); float fill=max(dot(n,normalize(vec3(4.,2.,-3.))),0.0); float rim=pow(1.0-max(dot(n,e),0.0),2.2); float spec=pow(max(dot(n,normalize(light+e)),0.0),30.0); float bounce=max(dot(n,normalize(vec3(-1.,-2.,1.))),0.0); vec3 c=uColor*(0.43+0.53*d+0.16*fill+0.08*bounce)+vec3(0.085,0.10,0.12)*rim+vec3(0.055)*spec; gl_FragColor=vec4(mix(c,uColor,uFlat),uAlpha);}'
 );this.loc={};["aPos","aNormal"].forEach(n=>this.loc[n]=gl.getAttribLocation(this.program,n));["uModel","uVP","uNormal","uColor","uEye","uAlpha","uFlat"].forEach(n=>this.loc[n]=gl.getUniformLocation(this.program,n));this.cam={yaw:.25,pitch:.10,distance:8.5,target:[0,2.4,0],projection:"persp",fov:45};this.objects=[];this.last=null;gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)}
 makeProgram(v,f){let g=this.gl;let compile=(type,src)=>{let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));return s};let p=g.createProgram();g.attachShader(p,compile(g.VERTEX_SHADER,v));g.attachShader(p,compile(g.FRAGMENT_SHADER,f));g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
 sphere(){let g=this.gl,a=[],ind=[],rows=20,cols=28;for(let i=0;i<=rows;i++){let p=i*Math.PI/rows;for(let j=0;j<=cols;j++){let t=j*2*Math.PI/cols;let x=Math.sin(p)*Math.cos(t),y=Math.cos(p),z=Math.sin(p)*Math.sin(t);a.push(x,y,z,x,y,z)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){let p=i*(cols+1)+j,q=p+cols+1;ind.push(p,q,p+1,q,q+1,p+1)}let vb=g.createBuffer(),ib=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ind),g.STATIC_DRAW);return {vb,ib,count:ind.length}}
-formMesh(profile){if(this.meshes[profile])return this.meshes[profile];let g=this.gl,a=[],ind=[],rows=20,cols=28;for(let i=0;i<=rows;i++){let p=i*Math.PI/rows;for(let j=0;j<=cols;j++){let t=j*2*Math.PI/cols,pt=formPoint(profile,p,t),n;if(i===0)n=[0,1,0];else if(i===rows)n=[0,-1,0];else {let dp=V.sub(formPoint(profile,p+.001,t),formPoint(profile,p-.001,t)),dt=V.sub(formPoint(profile,p,t+.001),formPoint(profile,p,t-.001));n=V.norm(V.cross(dt,dp))}a.push(...pt,...n)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){let p=i*(cols+1)+j,q=p+cols+1;ind.push(p,q,p+1,q,q+1,p+1)}let vb=g.createBuffer(),ib=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ind),g.STATIC_DRAW);return this.meshes[profile]={vb,ib,count:ind.length}}
+formMesh(profile){if(this.meshes[profile])return this.meshes[profile];let g=this.gl,a=[],ind=[],rows=30,cols=40;for(let i=0;i<=rows;i++){let p=i*Math.PI/rows;for(let j=0;j<=cols;j++){let t=j*2*Math.PI/cols,pt=formPoint(profile,p,t),n;if(i===0)n=[0,1,0];else if(i===rows)n=[0,-1,0];else {let dp=V.sub(formPoint(profile,p+.001,t),formPoint(profile,p-.001,t)),dt=V.sub(formPoint(profile,p,t+.001),formPoint(profile,p,t-.001));n=V.norm(V.cross(dt,dp))}a.push(...pt,...n)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){let p=i*(cols+1)+j,q=p+cols+1;ind.push(p,q,p+1,q,q+1,p+1)}let vb=g.createBuffer(),ib=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ind),g.STATIC_DRAW);return this.meshes[profile]={vb,ib,count:ind.length}}
 form(center,axes,size,color,profile){let old=this.mesh;this.mesh=this.formMesh(profile);this.bindMesh();this.ellipsoid(center,axes,size,color);this.mesh=old;this.bindMesh()}
 resize(w,h){if(w&&h){this.canvas.width=w;this.canvas.height=h;return}const el=this.canvas.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);let x=Math.max(1,Math.round(el.width*d)),y=Math.max(1,Math.round(el.height*d));if(this.canvas.width!==x||this.canvas.height!==y){this.canvas.width=x;this.canvas.height=y}}
 resetCamera(rig,neutral=false){const pts=computeRig(rig,neutral).flatMap(o=>[o.start,o.end]);const min=[0,1,2].map(i=>Math.min(...pts.map(p=>p[i]))),max=[0,1,2].map(i=>Math.max(...pts.map(p=>p[i])));const center=V.mix(min,max,.5),height=Math.max(max[1]-min[1],max[0]-min[0],max[2]-min[2]);this.cam.target=center;const aspect=Math.max(.15,this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight));const framing=Math.max(1,.72/aspect);const factor=this.cam.projection==="ortho"?1:Math.tan(Math.PI/8)/Math.tan(cameraFov(this.cam.fov)*Math.PI/360);this.cam.distance=Math.max(.75,Math.max(3,height*1.94)*factor*framing);this.cam.yaw=.20;this.cam.pitch=.06;this.baseDistance=this.cam.distance}
@@ -60,43 +95,45 @@ if(b.kind==="foot"){let x=M.apply(o.rot,[1,0,0]);x=V.norm(V.sub(x,V.mul(o.dir,V.
 let [x,y,z]=axes;const world=[M.apply(o.rot,[1,0,0]),M.apply(o.rot,[0,1,0]),M.apply(o.rot,[0,0,1])],palette=mannequinPalette(rig),color=sel?V.mix(palette.body,[.74,.90,.38],.35):palette.body,detail=sel?V.mix(palette.detail,[.74,.90,.38],.35):palette.detail,joint=sel?V.mix(palette.joint,[.70,.88,.36],.48):palette.joint,connector=sel?V.mix(palette.connector,[.74,.90,.38],.35):palette.connector,jointScale=jointSize(b),radius=jointRadius(b.kind,width,depth,jointScale),place=(t,xx=0,zz=0)=>V.add(V.mix(o.start,o.end,t),V.add(V.mul(x,xx),V.mul(z,zz))),f=(t,sz,profile,xx=0,zz=0,c=color)=>this.form(place(t,xx,zz),axes,sz,c,profile),e=(t,sz,xx=0,zz=0,c=color)=>this.ellipsoid(place(t,xx,zz),axes,sz,c),j=(p,r,c=joint)=>this.ellipsoid(p,world,[r,r,r],c);
 if(style==="skeleton"){const c=sel?[.79,.94,.44]:[.91,.88,.79];f(.5,[Math.max(.038,width*.20),len*.51,Math.max(.038,depth*.23)],"generic",0,0,c);j(o.start,Math.max(.045,radius?radius*.64:Math.min(width,depth)*.30),c);j(o.end,Math.max(.04,Math.min(width,depth)*.26),c);if(b.kind==="head")f(.5,[width*.77,len*.49,depth*.78],"head",0,0,c);if(b.kind==="chest")for(let i=0;i<4;i++)e(.17+i*.21,[width*(.58+i*.06),len*.085,depth*.72],0,0,c);return}
 switch(b.kind){
-case "pelvis":f(.49,[width,len*.56,depth],"pelvis",0,0,connector);break;
-case "abdomen":f(.50,[width,len*.54,depth],"waist");break;
+case "pelvis":f(.43,[width,len*.72,depth],"pelvis",0,0,connector);break;
+case "abdomen":f(.49,[width,len*.66,depth],"waist");break;
 case "chest":
- f(.48,[width,len*.54,depth],"torso");
- if(rig.bodyForm==="feminine"||rig.id==="curvy")for(let side of [-1,1])
-  f(.59,[width*.45,len*.30,depth*.49],"bust",side*width*.43,depth*.65,color);
+ f(.48,[width,len*.65,depth],rig.bodyForm==="feminine"||rig.id==="curvy"?"torsoFeminine":"torso");
  break;
-case "neck":f(.48,[width,len*.56,depth],"neck",0,0,connector);break;
+case "neck":f(.49,[width,len*.73,depth],"neck",0,0,connector);break;
 case "head":
  f(.51,[width,len*.53,depth],"head");
- for(let s of [-1,1])e(.49,[width*.19,len*.125,depth*.26],s*width*.94,-depth*.10,detail);
+ for(let s of [-1,1])e(.49,[width*.14,len*.105,depth*.23],s*width*.93,-depth*.16,detail);
  break;
 case "upperarm":
  // A rounded shoulder cap separated from the upper-arm segment.
- f(.055,[width*1.10*jointScale,Math.max(radius*.91,len*.18*jointScale),depth*1.07*jointScale],"shoulder",0,0,joint);
- f(.55,[width,len*.39,depth],"arm");
+ f(.055,[width*1.08*jointScale,Math.max(radius*.91,len*.19*jointScale),depth*1.07*jointScale],"shoulder",0,0,joint);
+ f(.55,[width,len*.45,depth],"arm");
  break;
 case "forearm":
  this.ellipsoid(o.start,world,[radius*.87,radius*.98,radius*.9],joint);
- f(.54,[width,len*.44,depth],"forearm");
+ f(.53,[width,len*.48,depth],"forearm");
  j(o.end,Math.min(width,depth)*.56);
  break;
 case "hand":
- f(.30,[width*.90,len*.34,depth],"hand",0,0,detail);
- for(let i=0;i<4;i++){let k=(i-1.5)*width*.40,reach=[.23,.29,.28,.22][i];f(.72,[width*.18,len*reach,depth*.55],"hand",k,0)}
- f(.41,[width*.24,len*.25,depth*.67],"hand",(b.id.endsWith("L")?-1:1)*width*.80,0);
+ f(.26,[width*.84,len*.36,depth*.94],"hand",0,0,detail);
+ for(let i=0;i<4;i++){
+  const k=(i-1.5)*width*.40,reach=[.20,.27,.25,.19][i],tip=.59+reach*.75;
+  f(tip,[width*.19,len*reach,depth*.45],"finger",k,depth*.10,color)
+ }
+ f(.43,[width*.24,len*.27,depth*.70],"finger",(b.id.endsWith("L")?-1:1)*width*.78,depth*.16,detail);
  break;
 case "thigh":
- f(.46,[width,len*.46,depth],"thigh");
+ this.ellipsoid(o.start,world,[width*.75,Math.min(width,depth)*.77,depth*.77],joint);
+ f(.47,[width,len*.52,depth],"thigh");
  break;
 case "shin":
  this.ellipsoid(o.start,world,[radius*.88,radius*.98,radius*.88],joint);
  if(/^shin[LR]$/.test(b.id))this.ellipsoid(V.add(o.start,V.mul(world[2],radius*.49)),world,[radius*.80,radius*.90,radius*.43],joint);
- f(.54,[width,len*.44,depth],"shin");
+ f(.53,[width,len*.48,depth],"shin");
  j(o.end,Math.min(width,depth)*.52);
  break;
-case "foot":f(.51,[width,len*.58,depth],"foot");break;
+case "foot":f(.33,[width*.98,len*.75,depth*1.12],"foot");break;
 default:f(.50,[width,len*.51,depth],"generic");j(o.start,Math.min(width,depth)*.49);j(o.end,Math.min(width,depth)*.45)
 }
 if(sel&&opts.handles){j(o.start,Math.min(width,depth)*.34,[.73,.92,.28]);j(o.end,Math.min(width,depth)*.30,[.73,.92,.28])}
@@ -142,7 +179,7 @@ constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext("2d",{alpha:tr
 screen(p){let a=transform4(this.vp,[...p,1]);if(a[3]<=0)return null;return [(a[0]/a[3]*.5+.5)*this.canvas.width,(-a[1]/a[3]*.5+.5)*this.canvas.height,a[2]/a[3]]}
 ellipsoid(center,axes,size,color,alpha=1,flat=0){let q=this.screen(center);if(!q)return;let v=axes.map((a,i)=>{const pp=this.screen(V.add(center,V.mul(a,size[i]))),nn=this.screen(V.sub(center,V.mul(a,size[i])));return pp&&nn?[(pp[0]-nn[0])*.5,(pp[1]-nn[1])*.5]:[0,0]});let xx=0,xy=0,yy=0;for(let a of v){xx+=a[0]*a[0];xy+=a[0]*a[1];yy+=a[1]*a[1]}const half=(xx+yy)/2,delta=Math.sqrt(Math.max(0,((xx-yy)/2)**2+xy*xy));let rx=Math.sqrt(Math.max(.02,half+delta)),ry=Math.sqrt(Math.max(.02,half-delta));let angle=.5*Math.atan2(2*xy,xx-yy);if(!Number.isFinite(rx+ry+angle)||rx<.1||ry<.1)return;this.shapes.push({q,rx,ry,angle,color,alpha,flat})}
 form(center,axes,size,color,profile){let q=this.screen(center);if(!q)return;let points=[];for(let i=0;i<=14;i++){let t=i*Math.PI/14;for(let j=0;j<24;j++){let p=formPoint(profile,t,j*2*Math.PI/24),world=center;for(let k=0;k<3;k++)world=V.add(world,V.mul(axes[k],p[k]*size[k]));let pp=this.screen(world);if(pp)points.push(pp.slice(0,2))}}if(points.length<4)return;let hull=convexHull(points),x0=Math.min(...hull.map(p=>p[0])),x1=Math.max(...hull.map(p=>p[0])),y0=Math.min(...hull.map(p=>p[1])),y1=Math.max(...hull.map(p=>p[1]));this.shapes.push({q,hull,bounds:[x0,y0,x1,y1],color,alpha:1})}
-paint(s){let c=this.ctx,[x,y]=s.q;if(s.hull){let [x0,y0,x1,y1]=s.bounds,w=x1-x0,h=y1-y0;const shade=(mul,add=0)=>"rgb("+s.color.map(v=>Math.round(clamp(v*mul+add,0,1)*255)).join(",")+")";c.save();let g=c.createLinearGradient(x0,y0+h*.12,x1,y0+h*.68);g.addColorStop(0,shade(.78));g.addColorStop(.24,shade(1.02,.04));g.addColorStop(.52,shade(1.05,.025));g.addColorStop(.83,shade(.87));g.addColorStop(1,shade(.69));c.fillStyle=g;c.beginPath();for(let i=0;i<s.hull.length;i++){let p=s.hull[i];i?c.lineTo(...p):c.moveTo(...p)}c.closePath();c.fill();c.restore();return}c.save();c.translate(x,y);c.rotate(s.angle);c.scale(s.rx,s.ry);c.globalAlpha=s.alpha;const css=(mul,add=0)=>"rgb("+s.color.map(v=>Math.round(clamp(v*mul+add,0,1)*255)).join(",")+")";if(s.flat){c.fillStyle=css(1)}else{let a=-.75-s.angle,g=c.createRadialGradient(Math.cos(a)*.32,Math.sin(a)*.32,.08,0,0,1.07);g.addColorStop(0,css(1.11,.055));g.addColorStop(.40,css(1.02,.02));g.addColorStop(.76,css(.82));g.addColorStop(.96,css(.64));g.addColorStop(1,css(.60));c.fillStyle=g}c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();c.restore()}
+paint(s){let c=this.ctx,[x,y]=s.q;if(s.hull){let [x0,y0,x1,y1]=s.bounds,w=x1-x0,h=y1-y0;const shade=(mul,add=0)=>"rgb("+s.color.map(v=>Math.round(clamp(v*mul+add,0,1)*255)).join(",")+")";c.save();c.beginPath();for(let i=0;i<s.hull.length;i++){let p=s.hull[i];i?c.lineTo(...p):c.moveTo(...p)}c.closePath();c.clip();c.translate(x0+w/2,y0+h/2);c.scale(Math.max(w/2,.01),Math.max(h/2,.01));let g=c.createRadialGradient(-.36,-.38,.03,.06,.10,1.33);g.addColorStop(0,shade(1.13,.035));g.addColorStop(.38,shade(1.05,.018));g.addColorStop(.68,shade(.89));g.addColorStop(.93,shade(.70));g.addColorStop(1,shade(.57));c.fillStyle=g;c.fillRect(-1.1,-1.1,2.2,2.2);c.restore();return}c.save();c.translate(x,y);c.rotate(s.angle);c.scale(s.rx,s.ry);c.globalAlpha=s.alpha;const css=(mul,add=0)=>"rgb("+s.color.map(v=>Math.round(clamp(v*mul+add,0,1)*255)).join(",")+")";if(s.flat){c.fillStyle=css(1)}else{let a=-.75-s.angle,g=c.createRadialGradient(Math.cos(a)*.32,Math.sin(a)*.32,.08,0,0,1.07);g.addColorStop(0,css(1.11,.055));g.addColorStop(.40,css(1.02,.02));g.addColorStop(.76,css(.82));g.addColorStop(.96,css(.64));g.addColorStop(1,css(.60));c.fillStyle=g}c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();c.restore()}
 line(points,color,alpha=1){let c=this.ctx;c.save();c.strokeStyle="rgb("+color.map(v=>Math.round(v*255)).join(",")+")";c.globalAlpha=alpha;c.lineWidth=Math.max(1,this.canvas.width/this.canvas.clientWidth);c.beginPath();for(let i=0;i<points.length;i+=2){let a=this.screen(points[i]),b=this.screen(points[i+1]);if(a&&b){c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}}c.stroke();c.restore()}
 render(rig,opts={}){this.last={rig,opts};this.cameraMatrix();const c=this.ctx,w=this.canvas.width,h=this.canvas.height;c.clearRect(0,0,w,h);if(!opts.transparent){c.fillStyle=opts.bg||"#262c34";c.fillRect(0,0,w,h)}let objs=computeRig(rig,opts.neutral===true);this.objects=objs;let floor=Math.min(0,Math.min(...objs.flatMap(o=>[o.start[1],o.end[1]]))-.055);this.shapes=[];if(opts.grid&&!opts.transparent){const axes=[[1,0,0],[0,1,0],[0,0,1]],bg=col(opts.bg||"#262c34");this.ellipsoid([0,floor-.02,.13],axes,[1.15*(rig.scale||1),.012,.65*(rig.scale||1)],[.015,.02,.025],.22,1);this.shapes.forEach(s=>this.paint(s));this.shapes=[];let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}this.line(pts,V.dot(bg,[.2126,.7152,.0722])>.6?[.35,.37,.38]:[.5,.57,.60],.19)}for(let o of objs)this.drawBone(o,rig,opts);this.shapes.sort((a,b)=>b.q[2]-a.q[2]);this.shapes.forEach(s=>this.paint(s));this.shapes=[]}
 }
