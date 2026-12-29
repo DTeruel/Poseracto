@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=19"><style>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=20"><style>
 .history{align-items:center}.split{width:1px;height:24px;margin:0 6px;background:#414b57}
 #toggleGrid,#resetCamera{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;color:#cad3dc;padding:0}
 #toggleGrid.active{background:#35413b;color:var(--accent)}
@@ -53,7 +53,10 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 #stage .stage-top{top:10px;left:104px;max-width:none;z-index:3}
 #stage .stage-top:empty{display:none}
 #stage .view-controls{top:10px;right:10px;align-items:flex-end}
-.camera-view{display:flex;align-items:flex-start;gap:6px}
+.camera-view{display:flex;align-items:flex-start}
+.camera-bottom{display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#stage .camera-bottom .fov-control{pointer-events:auto}
+#stage .stage-bottom{z-index:2}
 .camera-orientation{display:flex;flex-direction:column;align-items:center}
 .fov-control{width:46px;min-width:46px;padding:7px 0 6px;display:flex;align-items:center;flex-direction:column;gap:3px;background:#171d26df;border:1px solid #46515b9e;border-radius:10px;color:#cbd4df;box-sizing:border-box;font-size:12px;line-height:15px;touch-action:none}
 .fov-control label{font-size:11px;font-weight:700;letter-spacing:.03em}
@@ -68,6 +71,7 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 .zoom #resetCamera{border:0;border-radius:8px}
 @media(max-width:600px){#stage .stage-tools{top:8px;left:8px;max-height:calc(100% - 16px)}#stage .stage-top{left:80px}#stage .view-controls{top:8px;right:5px}#nav3{height:88px;width:88px}.camera-view{gap:4px}.fov-track{height:76px}#cameraFov{width:76px}}
 @media(max-height:520px){.fov-track{height:72px}#cameraFov{width:72px}}
+@media(max-height:430px){#nav3{height:76px;width:76px}#proj{height:28px}.fov-track{height:52px}#cameraFov{width:52px}.camera-bottom{gap:4px}}
 </style></head>
 <body>
 <header class="topbar">
@@ -93,9 +97,9 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
     <div class="stage-tools">
       <button id="selectTool" class="tool active" aria-label="Seleccionar" title="Seleccionar"><b aria-hidden="true">⌖</b><span>Seleccionar</span></button>
     </div>
-    <div class="view-controls"><div class="camera-view"><div id="fovControl" class="fov-control" title="Campo de visión vertical"><label for="cameraFov">FOV</label><div class="fov-track"><input type="range" id="cameraFov" min="15" max="100" step="1" value="45" aria-label="FOV de cámara"></div><output id="fovValue" for="cameraFov">45°</output></div><div class="camera-orientation"><canvas id="nav3" aria-label="Orientación 3D"></canvas><select id="projection" hidden><option value="persp">Perspectiva</option><option value="ortho">Ortográfica</option></select><button id="proj"></button></div></div><button id="showInspector" class="ico mobile-only" aria-label="Abrir propiedades">☷</button></div>
+    <div class="view-controls"><div class="camera-view"><div class="camera-orientation"><canvas id="nav3" aria-label="Orientación 3D"></canvas><select id="projection" hidden><option value="persp">Perspectiva</option><option value="ortho">Ortográfica</option></select><button id="proj"></button></div></div><button id="showInspector" class="ico mobile-only" aria-label="Abrir propiedades">☷</button></div>
     <div id="selectedTag" class="selected-tag"><span class="tag-dot"></span><span>Sin selección</span></div>
-    <div class="stage-bottom"><div class="stage-status"><span>⌖</span> <span id="hint">Toca un hueso para seleccionarlo · Arrastra el fondo para orbitar</span></div><div class="zoom"><button id="resetCamera" title="Centrar cámara" aria-label="Centrar cámara"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+    <div class="stage-bottom"><div class="stage-status"><span>⌖</span> <span id="hint">Toca un hueso para seleccionarlo · Arrastra el fondo para orbitar</span></div><div class="camera-bottom"><div id="fovControl" class="fov-control" title="Campo de visión vertical"><label for="cameraFov">FOV</label><div class="fov-track"><input type="range" id="cameraFov" min="15" max="100" step="1" value="45" aria-label="FOV de cámara"></div><output id="fovValue" for="cameraFov">45°</output></div><div class="zoom"><button id="resetCamera" title="Centrar cámara" aria-label="Centrar cámara"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg></button></div></div></div>
     <button id="unlock" class="unlock" aria-label="Mantén pulsado para desbloquear"><span class="unlock-fill"></span><span>⌑ Mantén pulsado para desbloquear</span></button>
   </section>
   <aside class="inspector panel" id="inspectorPanel">
@@ -112,8 +116,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=19"></script><script src="app.js?v=19"></script>
-<script src="gizmo.js?v=19"></script><script>
+<script src="engine.js?v=20"></script><script src="app.js?v=20"></script>
+<script src="gizmo.js?v=20"></script><script>
 (()=>{
  const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
  let frame
