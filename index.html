@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=15"><style>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=16"><style>
 .history{align-items:center}.split{width:1px;height:24px;margin:0 6px;background:#414b57}
 #toggleGrid,#resetCamera{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;color:#cad3dc;padding:0}
 #toggleGrid.active{background:#35413b;color:var(--accent)}
@@ -26,6 +26,24 @@
 #stage .stage-tools:not(:has(#selectTool.active)) #transforms{display:none}
 @media(max-width:600px){#stage #transforms button{width:45px;height:44px}}
 @media(max-height:520px){#stage .stage-tools{top:64px;max-height:calc(100% - 68px)}#stage .stage-tools>.tool{min-height:44px;height:46px}#stage #transforms button{height:44px}}
+html,body{width:100%;height:100%;overflow:hidden;overflow:clip;overscroll-behavior:none;touch-action:pan-x pan-y}
+body{position:fixed;inset:0;height:100dvh;height:var(--screen-h,100dvh);display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.topbar,.mobile-nav{flex:none;min-width:0}
+#workspace,.frozen #workspace{position:relative;flex:1 1 0%;min-height:0;min-width:0;height:auto;overflow:hidden;overflow:clip}
+#stage{min-height:0;min-width:0}
+.panel,.inspector-scroll,.library-list,.bone-tree,dialog{overscroll-behavior:contain}
+@media(max-width:1100px),(pointer:coarse){
+ #workspace>.panel{inset-block:0;transform:none;transition:none;max-width:100%}
+ #workspace>.panel:not(.open){display:none}
+ input[type=text],input[type=number],.modal-field input,.modal-field select,.searchwrap input{font-size:16px}
+}
+@media(min-width:1101px) and (pointer:fine){
+ .library-collapsed #libraryPanel,.inspector-collapsed #inspectorPanel{display:none}
+ #stage{grid-column:2;grid-row:1}#inspectorPanel{grid-column:3;grid-row:1}
+}
+@media(max-height:520px){.panel-top{padding-block:5px}.library-bottom,.inspector-bottom{padding-block:5px}.library-bottom p,.eyebrow{display:none}.lib-toolbar{padding-block:4px}.library-bottom{gap:3px}.panel{overflow-y:auto}.library-list,.inspector-scroll{min-height:75px}}
+@media(max-width:720px){.topbar .brand{display:none}.topbar{gap:4px;padding-inline:4px}.history{border:0;padding:0;gap:0}.topbar .button{padding-inline:6px}}
+dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 </style></head>
 <body>
 <header class="topbar">
@@ -72,5 +90,27 @@
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=15"></script><script src="app.js?v=15"></script>
-<script src="gizmo.js?v=15"></script><script>document.querySelector('.stage-tools').append(document.getElementById('transforms'))</script></body></html>
+<script src="engine.js?v=16"></script><script src="app.js?v=16"></script>
+<script src="gizmo.js?v=16"></script><script>document.querySelector('.stage-tools').append(document.getElementById('transforms'))</script><script>
+(()=>{
+ const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
+ let frame
+ function fit(){
+  cancelAnimationFrame(frame)
+  frame=requestAnimationFrame(()=>{
+   const h=vp&&Math.abs(vp.scale-1)<.01?Math.min(innerHeight,vp.height):innerHeight
+   document.body.style.setProperty("--screen-h",h+"px")
+   requestRender()
+  })
+ }
+ drawer.addEventListener("change",()=>{closePanels();fit()})
+ window.addEventListener("resize",fit)
+ window.addEventListener("orientationchange",()=>{fit();setTimeout(fit,300)})
+ window.addEventListener("pageshow",fit)
+ vp?.addEventListener("resize",fit)
+ document.addEventListener("gesturestart",e=>e.preventDefault(),{passive:false})
+ document.addEventListener("touchmove",e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false})
+ document.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey)e.preventDefault()},{passive:false})
+ fit()
+})()
+</script></body></html>
