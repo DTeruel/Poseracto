@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=40"><script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"><meta name="theme-color" content="#11151b"><meta name="description" content="Poseracto, estudio de poses anatómicas en 3D"><link rel="manifest" href="manifest.json?v=41"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Poseracto — Estudio de poses 3D</title><link rel="stylesheet" href="style.css?v=41"><script>
 /* Stable entry URL: compare the deployed HTML release without using the
    browser cache. The stylesheet's v= is the release identifier; bump it
    together with the script URLs on every release. */
@@ -195,6 +195,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 @media(max-width:600px){.workspace-nav{gap:7px}.workspace-tabs{min-width:0;width:auto;flex:0 1 360px}.support-compact{position:static;width:42px;min-height:42px}.workspace-tabs button{min-width:0;padding-inline:7px}}
 @media(max-width:350px){.workspace-tabs button{gap:5px;font-size:12px;padding-inline:5px}.workspace-tabs svg{width:18px;height:18px}.support-compact{width:39px}}
 @media(max-height:430px){.support-compact{min-height:38px}}
+/* Tablet and library options */
+.library-filters{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px;align-items:center}.library-filters .button{padding:0 9px;min-height:39px;font-size:12px}.library-filters select{flex:1;min-width:100px;max-width:100%;height:39px;border:1px solid var(--edge);background:#161c25;color:inherit;border-radius:7px;padding:0 6px;font-size:12px}.library-actions{display:flex;gap:6px}.library-actions #settingsBtn{flex:none;width:44px;font-size:21px;padding:0}.favorite-mark{color:#d1f45f}.pose-actions{display:flex;gap:7px}.pose-actions button{flex:1;min-height:44px;padding-inline:5px}.pose-actions+.mini{margin-top:8px}.pin-btn{margin-top:12px}.button.secondary.active{color:#d1f45f;border-color:#aac953;background:#303e2b}.camera-bookmark{width:44px;height:40px;border-radius:9px;background:#161c25dd;border:1px solid #ffffff26;color:#cbd6df;pointer-events:auto;font-size:21px}#poseTools[hidden],#categoryFilter[hidden]{display:none!important}.left-handed #stage .stage-tools{left:auto;right:10px}.left-handed #stage .stage-top{right:104px;left:auto}.left-handed #stage .view-controls{right:auto;left:10px;align-items:flex-start}.left-handed #stage .stage-bottom{flex-direction:row-reverse;justify-content:flex-end}.left-handed #stage .stage-status{margin-left:auto;margin-right:0}.modal-field input[type=range]{width:100%}.backup-details{font-size:12px;color:#a8b5c3}.export-size{display:grid;grid-template-columns:1fr 1fr;gap:10px}.export-size[hidden]{display:none}.export-size input{width:100%}.camera-list{display:grid;gap:7px;margin:12px 0}.camera-list-row{display:flex;gap:6px}.camera-list-row button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis}.camera-list-row button:last-child{min-width:43px}.modal-copy+.modal-actions{margin-top:10px}@media(max-width:600px){.left-handed #stage .stage-tools{right:8px}.left-handed #stage .stage-top{right:80px}.left-handed #stage .view-controls{left:5px}.camera-bookmark{width:40px;height:36px}}@media(pointer:coarse){.library-filters .button,.library-filters select,.camera-bookmark{min-height:44px}}
 </style></head>
 <body>
 <header class="topbar">
@@ -217,8 +219,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
     <div class="panel-top"><div><p class="eyebrow">BIBLIOTECA</p><h2 id="libraryTitle">Personajes</h2></div><button class="ico tablet-close" id="closeLibrary" aria-label="Plegar biblioteca">‹</button></div>
     <div class="tabs" id="poseLibraryTabs" hidden><button data-library="poses">Poses</button><button data-library="scenes">Escenas</button></div>
     <div class="lib-toolbar"><div class="searchwrap"><span>⌕</span><input id="librarySearch" placeholder="Buscar…" aria-label="Buscar referencias"></div><button id="newItem" class="square accent" title="Crear nuevo" aria-label="Crear nuevo">+</button></div>
-    <div id="libraryList" class="library-list"></div>
-    <div class="library-bottom"><button id="saveItem" class="button accent full">Guardar…</button><button id="transferBottom" class="button secondary full">Importar / exportar biblioteca</button><p class="mini muted">Guardado en este dispositivo · <span id="releaseLabel"></span></p></div>
+    <div class="library-filters"><button id="favoriteFilter" class="button secondary" aria-pressed="false">☆ Favoritos</button><select id="categoryFilter" aria-label="Categoría"><option value="">Todas</option></select></div><div id="libraryList" class="library-list"></div>
+    <div class="library-bottom"><button id="saveItem" class="button accent full">Guardar…</button><div class="library-actions"><button id="transferBottom" class="button secondary full">Importar / exportar</button><button id="settingsBtn" class="button secondary" aria-label="Ajustes" title="Ajustes">⚙</button></div><p class="mini muted">Guardado en este dispositivo · <span id="releaseLabel"></span></p></div>
   </aside>
   <section class="stage" id="stage">
     <div class="viewport" id="viewport"><canvas id="scene" aria-label="Visor tridimensional de pose"></canvas><div id="fallback" hidden>Tu navegador necesita WebGL para mostrar el modelo 3D.</div></div>
@@ -231,14 +233,14 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
     </div>
     <div class="view-controls"><div class="camera-view"><div class="camera-orientation"><canvas id="nav3" aria-label="Orientación 3D"></canvas><select id="projection" hidden><option value="persp">Perspectiva</option><option value="ortho">Ortográfica</option></select><button id="proj"></button></div></div><button id="showInspector" class="ico mobile-only" aria-label="Abrir propiedades">☷</button></div>
     <div id="selectedTag" class="selected-tag"><span class="tag-dot"></span><span>Sin selección</span></div>
-    <div class="stage-bottom"><div class="stage-status"><span>⌖</span> <span id="hint">Toca un hueso para seleccionarlo · Arrastra el fondo para orbitar</span></div><div class="camera-bottom"><div id="fovControl" class="fov-control" title="Perspectiva (FOV) · conserva el encuadre"><label for="cameraFov">FOV</label><div class="fov-track"><input type="range" id="cameraFov" min="15" max="100" step="1" value="45" aria-label="FOV de cámara"></div><output id="fovValue" for="cameraFov">45°</output></div><div class="zoom"><button id="resetCamera" title="Centrar cámara" aria-label="Centrar cámara"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg></button></div></div></div>
+    <div class="stage-bottom"><div class="stage-status"><span>⌖</span> <span id="hint">Toca un hueso para seleccionarlo · Arrastra el fondo para orbitar</span></div><div class="camera-bottom"><div id="fovControl" class="fov-control" title="Perspectiva (FOV) · conserva el encuadre"><label for="cameraFov">FOV</label><div class="fov-track"><input type="range" id="cameraFov" min="15" max="100" step="1" value="45" aria-label="FOV de cámara"></div><output id="fovValue" for="cameraFov">45°</output></div><button id="cameraBookmarks" class="camera-bookmark" title="Cámaras guardadas" aria-label="Cámaras guardadas">▣</button><div class="zoom"><button id="resetCamera" title="Centrar cámara" aria-label="Centrar cámara"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg></button></div></div></div>
     <button id="unlock" class="unlock" aria-label="Mantén pulsado para desbloquear"><span class="unlock-fill"></span><span>⌑ Mantén pulsado para desbloquear</span></button>
   </section>
   <aside class="inspector panel" id="inspectorPanel">
     <div class="panel-top"><div><p class="eyebrow">EDITOR</p><h2 id="inspectorTitle">Propiedades</h2></div><button class="ico tablet-close" id="closeInspector" aria-label="Plegar propiedades">›</button></div>
     <div class="inspector-scroll">
       <section class="section" id="figureSection"><div class="section-head"><h3>Figura</h3><span id="boneCount" class="mini muted"></span></div><div class="range" id="bodyControls"></div></section>
-      <section class="section"><div class="section-head"><h3>Huesos</h3><button id="addBone" class="small accent">+ Añadir</button></div><div class="bone-tree" id="boneTree"></div></section>
+      <section class="section" id="poseTools" hidden><div class="section-head"><h3>Pose</h3></div><div class="pose-actions"><button id="symmetryToggle" class="button secondary" aria-pressed="false">Simetría</button><button id="mirrorPose" class="button secondary">Reflejar</button></div><p class="mini muted">Simetría en rotación de huesos equivalentes.</p></section><section class="section"><div class="section-head"><h3>Huesos</h3><button id="addBone" class="small accent">+ Añadir</button></div><div class="bone-tree" id="boneTree"></div></section>
       <section class="section" id="boneSection"><div class="section-head"><h3 id="boneTitle">Transformación</h3><button id="resetBone" class="text-btn">Restaurar</button></div><div id="boneControls"></div></section>
       <section class="section background-section" id="backgroundSection"><div class="section-head"><h3>Fondo</h3><input type="color" id="bgPicker" value="#262c34" aria-label="Color de fondo"></div><div class="swatches"><button style="--sw:#262c34" data-color="#262c34" class="active" aria-label="Gris oscuro"></button><button style="--sw:#5c6670" data-color="#5c6670" aria-label="Gris"></button><button style="--sw:#d8d5cb" data-color="#d8d5cb" aria-label="Crema"></button><button style="--sw:#ffffff" data-color="#ffffff" aria-label="Blanco"></button><button style="--sw:#15211f" data-color="#15211f" aria-label="Verde oscuro"></button><button style="--sw:#31445e" data-color="#31445e" aria-label="Azul"></button><button style="--sw:#351f2a" data-color="#351f2a" aria-label="Burdeos"></button></div><label class="switch-row"><input type="checkbox" id="ground"> <span>Cuadrícula del suelo</span></label></section>
     </div>
@@ -248,8 +250,8 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
 <div class="mobile-nav"><button id="mobileLib">▤ Biblioteca</button><button id="mobileMain" class="active">⌖ Visor</button><button id="mobileProps">☷ Propiedades</button></div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="ico" id="modalClose" aria-label="Cerrar">×</button></div><div id="modalContent"></div></div></dialog>
-<script src="engine.js?v=40"></script><script src="app.js?v=40"></script>
-<script src="gizmo.js?v=40"></script><script>
+<script src="engine.js?v=41"></script><script src="app.js?v=41"></script>
+<script src="gizmo.js?v=41"></script><script>
 (()=>{
  const vp=window.visualViewport,drawer=matchMedia("(max-width:1100px),(pointer:coarse)")
  let frame
@@ -271,4 +273,4 @@ dialog{max-height:calc(var(--screen-h,100dvh) - 16px)}
  document.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey)e.preventDefault()},{passive:false})
  fit()
 })()
-</script></body></html>
+</script><script>if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js?v=41").catch(console.warn));</script></body></html>

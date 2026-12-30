@@ -104,7 +104,7 @@ function rootMoveFraction(chains,delta){
  if(!chains.length)return 1;
  const valid=t=>chains.every(c=>{
   const hip=V.add(c.H,V.mul(delta,t)),d=V.len(V.sub(c.T,hip)),baseline=c.H[1]-c.T[1],minHeight=Math.min(baseline,Math.max(.09,.10*(c.l1+c.l2)));
-  return d<=c.l1+c.l2+1e-6&&d>=Math.abs(c.l1-c.l2)+1e-6&&hip[1]-c.T[1]>=minHeight-1e-6
+  return d<=c.l1+c.l2+1e-6&&d>=Math.abs(c.l1-c.l2)+1e-6&&(c.kind!=="foot"||hip[1]-c.T[1]>=minHeight-1e-6)
  });
  // Limit travel before the planted feet would be pulled off the floor.
  // Search from the original pose, so drag reversals never accumulate drift.
@@ -285,14 +285,23 @@ case "forearm":
  f(.53,[width,len*.48,depth],"forearm");
  j(o.end,Math.min(width,depth)*.56);
  break;
-case "hand":
+case "hand":{
  f(.26,[width*.84,len*.36,depth*.94],"hand",0,0,detail);
- for(let i=0;i<4;i++){
-  const k=(i-1.5)*width*.40,reach=[.20,.27,.25,.19][i],tip=.59+reach*.75;
-  f(tip,[width*.19,len*reach,depth*.45],"finger",k,depth*.10,color)
- }
- f(.43,[width*.24,len*.27,depth*.70],"finger",(b.id.endsWith("L")?-1:1)*width*.78,depth*.16,detail);
+ const hp=opts.neutral?"open":b.handPose||"open";
+ const digit=(start,length,radius,curl,spread=0)=>{
+  let p=start;
+  for(let n=0;n<3;n++){
+   const angle=curl*[.52,1.32,2.1][n],dir=V.norm(V.add(V.mul(y,Math.cos(angle)),V.add(V.mul(z,Math.sin(angle)),V.mul(x,spread))));
+   const l=length*[.41,.33,.26][n],q=V.add(p,V.mul(dir,l)),frame=basisAlong(dir,o.rot);
+   this.form(V.mix(p,q,.5),frame,[radius,l*.64,radius*.85],color,"finger");p=q
+  }
+ };
+ for(let i=0;i<4;i++){const k=(i-1.5)*width*.40,reach=[.36,.43,.40,.32][i],curl=hp==="fist"?1.20:hp==="grasp"?.86:hp==="point"?(i===0?0:1.14):.12;digit(place(.48,k,depth*.10),len*reach,width*.18,curl,hp==="open"?(i-1.5)*.045:0)}
+ const side=b.id.endsWith("L")?-1:1;
+ if(hp==="open"||hp==="point")f(.43,[width*.24,len*.24,depth*.70],"finger",side*width*.78,depth*.16,detail);
+ else digit(place(.30,side*width*.68,depth*.15),len*.33,width*.22,hp==="fist"?1.45:1.05,-side*.75);
  break;
+}
 case "thigh":
  // The thigh overlaps the pelvic shell; keep the socket inside rather than drawing a protruding ball.
  if(!this.software)this.ellipsoid(o.start,world,[width*.48,Math.min(width,depth)*.52,depth*.49],joint);

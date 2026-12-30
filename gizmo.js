@@ -79,7 +79,7 @@ $("#proj").textContent=engine.cam.projection==="ortho"?"Orto":"Persp"
 c=ctx(overlay);hits=[];syncButtons();const active=effectiveFlags();
 let b=currentBone(),obj=engine.objects.find(t=>t.bone===b);if(!active||!obj||state.tool!=="select")return
 let p=engine.project(obj.start);if(!p)return;p=p.slice(0,2)
-let parent=engine.objects.find(t=>t.bone.id===b.parent)?.rot||M.id(),k=state.mode==="rig"?"rest":"rot",size=Math.min(92,overlay.clientWidth*.21,overlay.clientHeight*.19);
+let parent=engine.objects.find(t=>t.bone.id===b.parent)?.rot||M.id(),k=state.mode==="rig"?"rest":"rot",size=Math.min(138,overlay.clientWidth*.30,overlay.clientHeight*.28,Math.min(92,overlay.clientWidth*.21,overlay.clientHeight*.19)*settings.gizmoSize);
 const base=k==="rest"?parent:M.mul(parent,M.rot(b.rest||[0,0,0]));
 const live=dragHandle?.b===b&&dragHandle.k===k?dragHandle:null;
 const axisFrame=live?.frame||{rotation:space==="local"?obj.rot:M.id(),shape:basisAlong(obj.dir,obj.rot),base,parent,space,world:obj.rot};
