@@ -1,5 +1,5 @@
-const CACHE="poseracto-v41";
-const ASSETS=["./index.html","./style.css?v=41","./engine.js?v=41","./app.js?v=41","./gizmo.js?v=41","./manifest.json?v=41","./icon-192.png","./icon-512.png"];
+const CACHE="poseracto-v42";
+const ASSETS=["./index.html","./style.css?v=42","./engine.js?v=42","./app.js?v=42","./gizmo.js?v=42","./manifest.json?v=42","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(ASSETS.map(path=>new Request(path,{cache:"reload"})));await self.skipWaiting()})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith("poseracto-v")&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
 self.addEventListener("fetch",event=>{

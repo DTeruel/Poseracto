@@ -145,11 +145,11 @@ let settings={handed:"right",gizmoSize:1,pinchPan:true,pinchZoom:true,favorites:
 function saveSettings(){try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{notify("No se pudieron guardar los ajustes.")}}
 function applySettings(){document.body.classList.toggle("left-handed",settings.handed==="left");$("#symmetryToggle").classList.toggle("active",!!settings.symmetry);$("#symmetryToggle").setAttribute("aria-pressed",String(!!settings.symmetry));requestRender()}
 let stored;try{stored=JSON.parse(localStorage.getItem(key)||"null")}catch{}
-let state={rig:clone(stored?.rig||presets[0]),rigs:stored?.rigs||[],poses:stored?.poses||[],scenes:stored?.scenes||[],sceneId:stored?.sceneId||"",selected:stored?.selected||"chest",mode:stored?.mode==="rig"||!stored?"rig":"pose",style:stored?.style==="skeleton"?"skeleton":"smooth",bg:stored?.bg||"#262c34",grid:stored?.grid??true,library:stored?.mode==="rig"||!stored?"rigs":stored?.library==="scenes"?"scenes":"poses",poseId:stored?.poseId||"neutral",tool:"select",ik:stored?.ik!==false,autoBoneShape:stored?.autoBoneShape!==false,frozen:false};
+let state={rig:clone(stored?.rig||presets[0]),rigs:stored?.rigs||[],poses:stored?.poses||[],scenes:stored?.scenes||[],sceneId:stored?.sceneId||"",selected:stored?.selected||"chest",mode:stored?.mode==="rig"||!stored?"rig":"pose",style:stored?.style==="skeleton"?"skeleton":"smooth",bg:stored?.bg||"#262c34",appearance:normalizeAppearance(stored?.appearance),grid:stored?.grid??true,library:stored?.mode==="rig"||!stored?"rigs":stored?.library==="scenes"?"scenes":"poses",poseId:stored?.poseId||"neutral",tool:"select",ik:stored?.ik!==false,autoBoneShape:stored?.autoBoneShape!==false,frozen:false};
 if(!Array.isArray(state.rig.bones)||!state.rig.bones.length)state.rig=clone(presets[0]);let engine;
 try{engine=new PoseEngine($("#scene"));engine.cam.fov=cameraFov(stored?.cameraFov);engine.resetCamera(state.rig,state.mode==="rig")}catch(e){try{engine=new SoftwarePoseEngine($("#scene"));engine.cam.fov=cameraFov(stored?.cameraFov);engine.resetCamera(state.rig,state.mode==="rig")}catch(err){$("#fallback").hidden=false;console.error(err)}}
 let undo=[],redo=[],renderPending=false,toastTimer,saveTimer;
-function saveNow(){try{automaticBackup();localStorage.setItem(key,JSON.stringify({rig:state.rig,rigs:state.rigs,poses:state.poses,scenes:state.scenes,sceneId:state.sceneId,library:state.library,selected:state.selected,mode:state.mode,ik:state.ik,autoBoneShape:state.autoBoneShape,style:state.style,bg:state.bg,grid:state.grid,poseId:state.poseId,cameraFov:cameraFov(engine?.cam.fov)}))}catch(e){notify("No se pudo guardar en el almacenamiento local.")}}
+function saveNow(){try{automaticBackup();localStorage.setItem(key,JSON.stringify({rig:state.rig,rigs:state.rigs,poses:state.poses,scenes:state.scenes,sceneId:state.sceneId,library:state.library,selected:state.selected,mode:state.mode,ik:state.ik,autoBoneShape:state.autoBoneShape,style:state.style,bg:state.bg,appearance:state.appearance,grid:state.grid,poseId:state.poseId,cameraFov:cameraFov(engine?.cam.fov)}))}catch(e){notify("No se pudo guardar en el almacenamiento local.")}}
 function pairedBone(b){if(!b||!/[LR]$/.test(b.id))return null;const flip=id=>id?.replace(/[LR]$/,c=>c==="L"?"R":"L");return state.rig.bones.find(x=>x.id===flip(b.id)&&x.kind===b.kind&&(x.parent===b.parent||x.parent===flip(b.parent)))||null}
 function reflectedRotation(r){return [r?.[0]||0,-(r?.[1]||0),-(r?.[2]||0)]}
 function mirrorEditedBone(b){if(state.mode!=="pose"||!settings.symmetry)return;const p=pairedBone(b);if(p){p.rot=reflectedRotation(b.rot);if(b.kind==="hand")p.handPose=b.handPose||"open"}}
@@ -159,13 +159,13 @@ function pinChains(){if(state.mode!=="pose"||!state.ik||!activePins().size)retur
 function enforcePins(chains){if(state.mode!=="pose"||!state.ik||!chains?.length)return;for(const c of chains)solveIKChain(state.rig,c,c.T)}
 function persist(){clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,160)}
 window.addEventListener("pagehide",saveNow);
-function snapshot(){return clone({rig:state.rig,rigs:state.rigs,poses:state.poses,scenes:state.scenes,sceneId:state.sceneId,selected:state.selected,poseId:state.poseId,camera:engine?clone(engine.cam):null,style:state.style,bg:state.bg,grid:state.grid})}
+function snapshot(){return clone({rig:state.rig,rigs:state.rigs,poses:state.poses,scenes:state.scenes,sceneId:state.sceneId,selected:state.selected,poseId:state.poseId,camera:engine?clone(engine.cam):null,style:state.style,bg:state.bg,appearance:state.appearance,grid:state.grid})}
 function history(){undo.push(snapshot());if(undo.length>55)undo.shift();redo=[];updateHistory()}
 function restore(s){const {camera,...data}=s;Object.assign(state,data);clearPins();restoreCamera(camera);updateAll();persist()}
 function updateHistory(){$("#undo").disabled=!undo.length;$("#redo").disabled=!redo.length}
 $("#undo").onclick=()=>{if(!undo.length)return;redo.push(snapshot());restore(undo.pop());updateHistory()};
 $("#redo").onclick=()=>{if(!redo.length)return;undo.push(snapshot());restore(redo.pop());updateHistory()};
-function render(){if(!engine)return;engine.resize();engine.render(state.rig,{bg:state.bg,grid:state.grid,style:state.style,selected:state.selected,handles:state.mode==="rig",neutral:state.mode==="rig",clean:state.frozen});window.drawWidgets?.();syncFov()}
+function render(){if(!engine)return;engine.resize();engine.render(state.rig,{bg:state.bg,grid:state.grid,style:state.style,appearance:state.appearance,selected:state.selected,handles:state.mode==="rig",neutral:state.mode==="rig",clean:state.frozen});window.drawWidgets?.();syncFov()}
 function requestRender(){if(renderPending)return;renderPending=true;requestAnimationFrame(()=>{renderPending=false;render()})}
 function notify(text){const t=$("#toast");t.textContent=text;t.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("visible"),2600)}
 function currentBone(){return state.rig.bones.find(x=>x.id===state.selected)}
@@ -179,13 +179,13 @@ function boneLabel(b){
 }
 
 function changed(){requestRender();persist()}
-function updateAll(){syncWorkspace();if(!currentBone())state.selected=state.rig.bones[0]?.id;$("#currentName").textContent=state.rig.name;$("#workspaceCharacter").textContent=state.rig.name;$("#boneCount").textContent=state.rig.bones.length+" huesos";$$("[data-style]").forEach(b=>b.classList.toggle("active",b.dataset.style===state.style));$$("[data-library]").forEach(b=>b.classList.toggle("active",b.dataset.library===state.library));$$("[data-color]").forEach(b=>b.classList.toggle("active",b.dataset.color===state.bg));$("#bgPicker").value=state.bg;$("#ground").checked=state.grid;$("#toggleGrid").classList.toggle("active",state.grid);renderLibrary();renderBody();renderBones();renderBoneControls();updateTag();requestRender();updateHistory()}
+function updateAll(){syncWorkspace();if(!currentBone())state.selected=state.rig.bones[0]?.id;$("#currentName").textContent=state.rig.name;$("#workspaceCharacter").textContent=state.rig.name;$("#boneCount").textContent=state.rig.bones.length+" huesos";$$("[data-style]").forEach(b=>b.classList.toggle("active",b.dataset.style===state.style));$$("[data-library]").forEach(b=>b.classList.toggle("active",b.dataset.library===state.library));$$("[data-color]").forEach(b=>b.classList.toggle("active",b.dataset.color===state.bg));$("#bgPicker").value=state.bg;$("#ground").checked=state.grid;$("#toggleGrid").classList.toggle("active",state.grid);renderLibrary();renderBody();renderAppearance();renderBones();renderBoneControls();updateTag();requestRender();updateHistory()}
 function updateTag(){let b=currentBone();$("#selectedTag").lastElementChild.textContent=b?boneLabel(b):"Sin selección";$("#hint").textContent=state.tool==="orbit"?"Arrastra para orbitar · Pellizca para acercar":state.tool==="pan"?"Arrastra para mover la cámara · Pellizca para acercar":state.mode==="rig"?"Toca un hueso · Arrastra para ajustar su orientación base":"Toca un hueso para seleccionarlo · Arrastra para posar o girar la cámara"}
 function syncWorkspace(){
  const isRig=state.mode==="rig";
  if(isRig)state.library="rigs";else if(state.library==="rigs")state.library="poses";
  $$("[data-workspace]").forEach(b=>{const active=b.dataset.workspace===state.mode;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))});
- $("#poseLibraryTabs").hidden=isRig;$("#figureSection").hidden=!isRig;$("#addBone").hidden=!isRig;$("#backgroundSection").hidden=isRig;$("#poseBottom").hidden=isRig;$("#poseTools").hidden=isRig;
+ $("#poseLibraryTabs").hidden=isRig;$("#figureSection").hidden=!isRig;$("#addBone").hidden=!isRig;$("#backgroundSection").hidden=false;$("#poseBottom").hidden=isRig;$("#poseTools").hidden=isRig;
  $("#libraryTitle").textContent=isRig?"Personajes":"Poses y escenas";$("#inspectorTitle").textContent=isRig?"Crear personaje":"Posar";
  $("#mobileProps").textContent=isRig?"☷ Personaje":"☷ Pose";
  window.boneHandles?.refreshMode?.();
@@ -286,7 +286,7 @@ function loadScene(item){
  history();state.rig=clone(item.rig);if(item.map)applyPose(item);state.poseId=item.poseId||"";state.sceneId=item.id;state.mode="pose";state.library="scenes";$("#librarySearch").value="";
  if(!restoreCamera(item.camera))engine?.resetCamera(state.rig);
  if(["smooth","muscle","skeleton"].includes(item.style))state.style=item.style==="muscle"?"smooth":item.style;
- if(/^#[0-9a-f]{6}$/i.test(item.bg||""))state.bg=item.bg;if(typeof item.grid==="boolean")state.grid=item.grid;
+ if(/^#[0-9a-f]{6}$/i.test(item.bg||""))state.bg=item.bg;if(typeof item.grid==="boolean")state.grid=item.grid;state.appearance=normalizeAppearance(item.appearance);
  finishLoad("Escena cargada")
 }
 function loadItem(item,type){
@@ -310,7 +310,7 @@ function renderBody(){let e=$("#bodyControls");e.replaceChildren();for(let [labe
  picker.value=colorValue();colorRow.append(title,picker);
  const swatches=document.createElement("div");swatches.className="swatches material-swatches";swatches.setAttribute("role","group");swatches.setAttribute("aria-label","Colores del muñeco");
  const updateSwatches=()=>{for(const button of swatches.children){const selected=button.dataset.materialColor===colorValue();button.classList.toggle("active",selected);button.setAttribute("aria-pressed",String(selected))}};
- for(const [name,color] of [["Marfil","#ded9ce"],["Azul","#98bde2"],["Rosa","#e8a4b8"],["Gris","#b7bcc7"],["Blanco","#f4f3ed"],["Verde","#9ec9ad"]]){
+ for(const [name,color] of [["Marfil","#ded9ce"],["Azul","#98bde2"],["Rosa","#e8a4b8"],["Gris","#b7bcc7"],["Blanco","#f4f3ed"],["Verde","#9ec9ad"],["Negro","#181c22"]]){
   const button=document.createElement("button");button.type="button";button.style.setProperty("--sw",color);button.dataset.materialColor=color;
   button.setAttribute("aria-label","Muñeco "+name);button.title=name;
   button.onclick=()=>{if(color===colorValue())return;history();state.rig.color=color;picker.value=color;updateSwatches();changed()};swatches.append(button);
@@ -318,7 +318,30 @@ function renderBody(){let e=$("#bodyControls");e.replaceChildren();for(let [labe
  let started=false;
  const changeColor=()=>{const value=picker.value.toLowerCase();if(value===colorValue())return;if(!started){history();started=true}state.rig.color=value;updateSwatches();changed()};
  picker.oninput=changeColor;picker.onchange=()=>{changeColor();started=false;persist()};
- updateSwatches();row.append(colorRow,swatches);e.append(row)
+ updateSwatches();row.append(colorRow,swatches);$("#appearanceMaterial").replaceChildren(row)
+}
+function renderAppearance(){
+ const look=state.appearance=normalizeAppearance(state.appearance),controls=$("#appearanceControls"),label=$("#appearanceLabel"),sample=$("#lookSample"),visual=$("#lookPreset"),space=$("#lightSpace"),shadow=$("#shadowMode"),picker=$("#lightColor");
+ label.textContent=VISUAL_STYLES[look.preset].label;sample.dataset.look=look.preset;visual.value=look.preset;space.value=look.lightSpace;shadow.value=look.shadow;picker.value=look.lightColor;
+ const directional=look.shadow==="cast"||!["flat","silhouette"].includes(look.preset),materials=!["flat","silhouette","outline"].includes(look.preset);
+ $("#lookDirection").hidden=!directional;$("#lookMaterial").hidden=!materials;$("#shadowControls").hidden=look.shadow==="none";
+ const fill=(el,definitions)=>{el.replaceChildren();for(const [title,key,min,max,step] of definitions)el.append(makeRange(title,look[key],min,max,step,v=>{state.appearance[key]=v;changed()},()=>state.appearance[key]))};
+ fill($("#directionRanges"),[["Dirección · °","azimuth",-180,180,1],["Altura de la luz · °","elevation",15,85,1]]);
+ fill($("#lightRanges"),[["Intensidad","intensity",.25,2,.05],["Luz ambiental","ambient",0,1.5,.05]]);
+ fill($("#shadowRanges"),[["Opacidad de la sombra","shadowOpacity",0,.85,.05]]);
+}
+function initAppearance(){
+ const preset=$("#lookPreset");preset.replaceChildren(...Object.entries(VISUAL_STYLES).map(([k,v])=>new Option(v.label,k)));
+ const set=(key,value)=>{if(state.appearance[key]===value)return;history();state.appearance[key]=value;renderAppearance();changed()};
+ preset.onchange=()=>set("preset",preset.value);$("#lightSpace").onchange=()=>set("lightSpace",$("#lightSpace").value);$("#shadowMode").onchange=()=>set("shadow",$("#shadowMode").value);
+ let colorStarted=false;const changeColor=()=>{let v=$("#lightColor").value;if(v===state.appearance.lightColor)return;if(!colorStarted){history();colorStarted=true}state.appearance.lightColor=v;changed()};
+ $("#lightColor").oninput=changeColor;$("#lightColor").onchange=()=>{changeColor();colorStarted=false;persist()};
+ $("#resetLook").onclick=()=>{history();state.appearance=normalizeAppearance(null);renderAppearance();changed();notify("Aspecto restablecido")};
+ $("#appearanceBtn").onclick=()=>{
+  if(state.frozen)return;const section=$("#appearanceSection");
+  if(isDrawer())openPanel("inspector");else{document.body.classList.remove("inspector-collapsed");requestRender()}
+  section.open=true;requestAnimationFrame(()=>section.scrollIntoView({block:"start",behavior:"auto"}));
+ };
 }
 function makeRange(label,value,min,max,step,apply,get,k){let e=document.createElement("div");e.className="control";let id="field-"+uid();e.innerHTML='<div class="control-top"><label for="'+id+'">'+esc(label)+'</label><input class="readout" type="number" aria-label="'+esc(label)+' valor" min="'+min+'" max="'+max+'" step="'+step+'"></div><input id="'+id+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" aria-label="'+esc(label)+'">';let r=e.querySelector("[type=range]"),n=e.querySelector("[type=number]"),format=v=>step<1?Number(v).toFixed(2):Math.round(v);const set=v=>{r.value=v;n.value=format(v);r.style.setProperty("--val",((v-min)/(max-min)*100)+"%")};set(value);let started=false;const begin=()=>{if(!started){history();started=true}};r.addEventListener("pointerdown",begin);r.addEventListener("keydown",begin);r.oninput=()=>{begin();let v=Number(r.value);apply(v);set(v)};r.onchange=()=>{started=false;persist()};r.onpointerup=()=>started=false;r.onblur=()=>started=false;n.onchange=()=>{history();let v=clamp(Number(n.value)||0,min,max);apply(v);set(v);persist()};return e}
 function depthOf(b){let d=0,p=b.parent,seen=new Set();while(p&&!seen.has(p)){seen.add(p);let x=state.rig.bones.find(c=>c.id===p);if(!x)break;d++;p=x.parent}return Math.min(d,5)}
@@ -469,7 +492,7 @@ function makePose(name,id=null){
  return {id:id||"pose-"+uid(),name,desc:"Pose reutilizable · "+state.rig.bones.length+" huesos",map,hands,skeleton:rigSignature(state.rig),rootOffset:poseOffset(state.rig).slice(),rootReference:state.rig.rootHeight}
 }
 function savePose(name,id=null){history();let p=makePose(name,id),idx=state.poses.findIndex(x=>x.id===p.id);if(idx>=0)state.poses[idx]=p;else state.poses.push(p);state.poseId=p.id;updateAll();persist();notify("Pose guardada")}
-function makeScene(name,id=null){return {id:id||"scene-"+uid(),name,desc:state.rig.name+" · escena",rig:clone(state.rig),poseId:state.poseId,camera:engine?clone(engine.cam):null,style:state.style,bg:state.bg,grid:state.grid}}
+function makeScene(name,id=null){return {id:id||"scene-"+uid(),name,desc:state.rig.name+" · escena",rig:clone(state.rig),poseId:state.poseId,camera:engine?clone(engine.cam):null,style:state.style,bg:state.bg,appearance:clone(state.appearance),grid:state.grid}}
 function saveScene(name,id=null){history();const scene=makeScene(name,id),i=state.scenes.findIndex(x=>x.id===scene.id);if(i>=0)state.scenes[i]=scene;else state.scenes.push(scene);state.sceneId=scene.id;updateAll();persist();notify("Escena guardada")}
 function saveActive(forceNew=false){
  const type=state.library,meta=libraryMeta(),id=type==="rigs"?state.rig.id:type==="poses"?state.poseId:state.sceneId,custom=meta.custom.find(x=>x.id===id),save=type==="rigs"?saveRig:type==="poses"?savePose:saveScene;
@@ -558,13 +581,13 @@ unlock.addEventListener("pointerdown",e=>{e.preventDefault();unlock.setPointerCa
 document.addEventListener("keydown",e=>{if(state.frozen){if(e.key==="Escape")unlockNow();return}if(["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName)||dialog.open)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?$("#redo").click():$("#undo").click()}else if(e.key.toLowerCase()==="f")$("#freezeBtn").click();else if(e.key.toLowerCase()==="p")setTool("select");else if(e.key.toLowerCase()==="g")$("#toggleGrid").click();});
 function downloadBlob(blob,name){let url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 function safeName(n){return n.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi,"-").replace(/^-|-$/g,"")||"pose"}
-$("#exportBtn").onclick=()=>{if(!engine){notify("WebGL no disponible.");return}modal("Exportar imagen",'<p class="modal-copy">Referencia limpia, sin controles.</p><label class="modal-field">Composición<select id="imgViews"><option value="single">Vista actual</option><option value="sheet">Lámina de 4 vistas · frontal, lateral, posterior y ¾</option></select></label><label class="modal-field">Formato<select id="imgFormat"><option value="png">PNG · máxima calidad</option><option value="jpeg">JPG · archivo ligero</option></select></label><label class="modal-field">Resolución<select id="imgResolution"><option value="1">Tamaño del visor</option><option value="2" selected>2× alta resolución</option><option value="3">3× máxima resolución</option><option value="custom">Personalizada</option></select></label><div class="export-size" id="customSize" hidden><label class="modal-field">Ancho (px)<input type="number" id="imgW" min="128" max="4096" value="2048"></label><label class="modal-field">Alto (px)<input type="number" id="imgH" min="128" max="4096" value="2048"></label></div><label class="switch-row"><input type="checkbox" id="transparent"> Fondo transparente (PNG)</label><label class="switch-row"><input type="checkbox" id="includeGrid"> Incluir suelo y cuadrícula</label><div class="modal-actions"><button class="button secondary" id="cancelModal">Cancelar</button><button class="button accent" id="doExport">Descargar imagen</button></div>');
- $("#cancelModal").onclick=closeModal;$("#imgResolution").onchange=()=>{$("#customSize").hidden=$("#imgResolution").value!=="custom"};$("#imgFormat").onchange=()=>{$("#transparent").disabled=$("#imgFormat").value==="jpeg";if($("#transparent").disabled)$("#transparent").checked=false};
+$("#exportBtn").onclick=()=>{if(!engine){notify("WebGL no disponible.");return}modal("Exportar imagen",'<p class="modal-copy">Referencia limpia, sin controles.</p><label class="modal-field">Composición<select id="imgViews"><option value="single">Vista actual</option><option value="sheet">Lámina de 4 vistas · frontal, lateral, posterior y ¾</option></select></label><label class="modal-field">Formato<select id="imgFormat"><option value="png">PNG · máxima calidad</option><option value="jpeg">JPG · archivo ligero</option></select></label><label class="modal-field">Resolución<select id="imgResolution"><option value="1">Tamaño del visor</option><option value="2" selected>2× alta resolución</option><option value="3">3× máxima resolución</option><option value="custom">Personalizada</option></select></label><div class="export-size" id="customSize" hidden><label class="modal-field">Ancho (px)<input type="number" id="imgW" min="128" max="4096" value="2048"></label><label class="modal-field">Alto (px)<input type="number" id="imgH" min="128" max="4096" value="2048"></label></div><label class="switch-row"><input type="checkbox" id="transparent"> Fondo transparente (PNG)</label><label class="switch-row"><input type="checkbox" id="includeGrid"> Incluir suelo y cuadrícula</label><label class="switch-row"><input type="checkbox" id="includeShadow"> Incluir sombra proyectada o de contacto</label><div class="modal-actions"><button class="button secondary" id="cancelModal">Cancelar</button><button class="button accent" id="doExport">Descargar imagen</button></div>');
+ $("#includeShadow").checked=["contact","cast"].includes(state.appearance.shadow);$("#includeShadow").disabled=state.appearance.shadow==="none";$("#cancelModal").onclick=closeModal;$("#imgResolution").onchange=()=>{$("#customSize").hidden=$("#imgResolution").value!=="custom"};$("#imgFormat").onchange=()=>{$("#transparent").disabled=$("#imgFormat").value==="jpeg";if($("#transparent").disabled)$("#transparent").checked=false};
  $("#doExport").onclick=()=>{
- const fmt=$("#imgFormat").value,m=$("#imgResolution").value,sheet=$("#imgViews").value==="sheet",transparent=$("#transparent").checked,grid=$("#includeGrid").checked,original=clone(engine.cam),base=engine.baseDistance,w0=canvas.width,h0=canvas.height;
+ const fmt=$("#imgFormat").value,m=$("#imgResolution").value,sheet=$("#imgViews").value==="sheet",transparent=$("#transparent").checked,grid=$("#includeGrid").checked,shadow=$("#includeShadow").checked,original=clone(engine.cam),base=engine.baseDistance,w0=canvas.width,h0=canvas.height;
  let scale=Math.min(Number(m)||1,4096/Math.max(w0,h0)),w=m==="custom"?Math.round(Number($("#imgW").value)):Math.round(w0*scale),h=m==="custom"?Math.round(Number($("#imgH").value)):Math.round(h0*scale);
  if(![w,h].every(n=>Number.isFinite(n)&&n>=128&&n<=4096)){notify("Introduce un ancho y alto entre 128 y 4096 px.");return}
- closeModal();const opts={style:state.style,bg:state.bg,transparent,grid,neutral:state.mode==="rig",clean:true};
+ closeModal();const opts={style:state.style,bg:state.bg,appearance:state.appearance,shadow,transparent,grid,neutral:state.mode==="rig",clean:true};
  try{let out=document.createElement("canvas");out.width=w;out.height=h;const ctx=out.getContext("2d");if(!ctx)throw Error();const tileW=sheet?Math.floor(w/2):w,tileH=sheet?Math.floor(h/2):h;engine.resize(tileW,tileH);
  if(sheet){engine.resetCamera(state.rig,state.mode==="rig");engine.setProjection("ortho");const fit=engine.cam.distance*Math.max(1,.90*tileH/tileW);for(const [i,yaw,pitch] of [[0,0,0],[1,Math.PI/2,0],[2,Math.PI,0],[3,.65,.16]]){engine.cam.yaw=yaw;engine.cam.pitch=pitch;engine.cam.distance=fit;engine.render(state.rig,opts);ctx.drawImage(canvas,(i%2)*tileW,Math.floor(i/2)*tileH,tileW,tileH)}}
  else {engine.render(state.rig,opts);ctx.drawImage(canvas,0,0,w,h)}
@@ -604,4 +627,4 @@ function openSettings(){const backup=readBackup();modal("Ajustes",'<label class=
 function openCameras(){if(!engine)return;modal("Cámaras guardadas",'<button class="button accent full" id="saveCamera">Guardar cámara actual</button><div class="camera-list" id="savedCameras"></div>');$("#saveCamera").onclick=()=>nameModal("Guardar cámara","Cámara "+(settings.cameras.length+1),n=>{if(settings.cameras.length>=50){notify("Máximo de 50 cámaras.");return}settings.cameras.push({id:uid(),name:n,camera:clone(engine.cam)});saveSettings();openCameras()});const list=$("#savedCameras");if(!settings.cameras.length)list.textContent="No hay cámaras guardadas.";for(const item of settings.cameras){const row=document.createElement("div");row.className="camera-list-row";const load=document.createElement("button"),del=document.createElement("button");load.className="button secondary";load.textContent=item.name;load.onclick=()=>{if(restoreCamera(item.camera)){closeModal();requestRender();persist();notify("Cámara recuperada")}};del.className="button secondary danger";del.textContent="×";del.setAttribute("aria-label","Eliminar cámara "+item.name);del.onclick=()=>confirmModal("Eliminar cámara",item.name,()=>{settings.cameras=settings.cameras.filter(c=>c.id!==item.id);saveSettings();openCameras()});row.append(load,del);list.append(row)}}
 $("#settingsBtn").onclick=openSettings;$("#cameraBookmarks").onclick=openCameras;applySettings();
 $("#transferBtn").onclick=transfer;$("#transferBottom").onclick=transfer;
-new ResizeObserver(requestRender).observe($("#stage"));window.addEventListener("resize",requestRender);updateAll();saveNow();
+initAppearance();new ResizeObserver(requestRender).observe($("#stage"));window.addEventListener("resize",requestRender);updateAll();saveNow();

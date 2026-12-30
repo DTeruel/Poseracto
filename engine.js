@@ -203,11 +203,49 @@ function formPoint(profile,t,theta){
  return [x,py,z]
 }
 function convexHull(points){const p=points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(p.length<=3)return p;const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);let l=[],u=[];for(let x of p){while(l.length>1&&cross(l[l.length-2],l[l.length-1],x)<=0)l.pop();l.push(x)}for(let i=p.length-1;i>=0;i--){let x=p[i];while(u.length>1&&cross(u[u.length-2],u[u.length-1],x)<=0)u.pop();u.push(x)}l.pop();u.pop();return l.concat(u)}
+// The look of a drawing reference is independent from its rig and its pose.
+const VISUAL_STYLES={
+ studio:{label:"Estudio mate",ambient:.43,key:.53,fill:.16,bounce:.08,rim:.085,spec:.055,mode:0},
+ soft:{label:"Luz suave",ambient:.67,key:.39,fill:.17,bounce:.08,rim:.045,spec:.025,mode:0},
+ dramatic:{label:"Claroscuro",ambient:.13,key:.95,fill:.055,bounce:.03,rim:.13,spec:.075,mode:0},
+ toon:{label:"Cómic · cel shading",ambient:.37,key:.66,fill:.05,bounce:0,rim:0,spec:0,mode:1},
+ outline:{label:"Dibujo · contorno",ambient:.73,key:.29,fill:.025,bounce:0,rim:0,spec:0,mode:2},
+ flat:{label:"Color plano",ambient:1,key:0,fill:0,bounce:0,rim:0,spec:0,mode:3},
+ silhouette:{label:"Silueta",ambient:1,key:0,fill:0,bounce:0,rim:0,spec:0,mode:4}
+};
+const DEFAULT_APPEARANCE={preset:"studio",azimuth:-31,elevation:41,intensity:1,ambient:1,lightColor:"#ffffff",lightSpace:"world",shadow:"auto",shadowOpacity:.40};
+function normalizeAppearance(value){
+ const v=value&&typeof value==="object"?value:{},n=(k,min,max)=>typeof v[k]==="number"&&Number.isFinite(v[k])?clamp(v[k],min,max):DEFAULT_APPEARANCE[k];
+ return {preset:Object.hasOwn(VISUAL_STYLES,v.preset)?v.preset:"studio",azimuth:n("azimuth",-180,180),elevation:n("elevation",15,85),intensity:n("intensity",.25,2),ambient:n("ambient",0,1.5),lightColor:/^#[0-9a-f]{6}$/i.test(v.lightColor||"")?v.lightColor:"#ffffff",lightSpace:v.lightSpace==="camera"?"camera":"world",shadow:["auto","contact","cast","none"].includes(v.shadow)?v.shadow:"auto",shadowOpacity:n("shadowOpacity",0,.85)}
+}
+function lightingFor(opts,cam){
+ const look=normalizeAppearance(opts.appearance),style=VISUAL_STYLES[look.preset],a=look.azimuth*Math.PI/180,b=look.elevation*Math.PI/180;
+ let direction=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
+ if(look.lightSpace==="camera"){
+  const right=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)],toward=[Math.sin(cam.yaw)*Math.cos(cam.pitch),Math.sin(cam.pitch),Math.cos(cam.yaw)*Math.cos(cam.pitch)],up=V.norm(V.cross(toward,right));
+  direction=V.norm(V.add(V.mul(right,direction[0]),V.add(V.mul(up,direction[1]),V.mul(toward,direction[2]))))
+ }
+ return {look,style,direction,tint:col(look.lightColor)}
+}
+function shadowKind(opts,lighting){
+ if(opts.shadow===false||lighting.look.shadow==="none"||lighting.look.shadowOpacity<=0)return "none";
+ if(opts.transparent&&opts.shadow!==true)return "none";
+ const kind=lighting.look.shadow==="auto"?(opts.grid||opts.shadow===true?"contact":"none"):lighting.look.shadow;
+ return kind==="cast"&&lighting.direction[1]<.14?"contact":kind
+}
+function projectShadow(p,direction,floor){const h=Math.max(0,p[1]-floor)/Math.max(direction[1],.14);return [p[0]-direction[0]*h,floor+.003,p[2]-direction[2]*h]}
+function contactShadowData(rig,objects,floor){
+ const scale=rig.scale||1,near=objects.flatMap(o=>[o.start,o.end]).filter(p=>p[1]-floor<.40*scale);
+ const points=near.length?near:objects.flatMap(o=>[o.start,o.end]);
+ if(!points.length)return {center:[0,floor-.006,0],width:scale*.65,depth:scale*.43,alpha:.35};
+ const xx=points.map(p=>p[0]),zz=points.map(p=>p[2]),minx=Math.min(...xx),maxx=Math.max(...xx),minz=Math.min(...zz),maxz=Math.max(...zz),low=Math.min(...objects.flatMap(o=>[o.start[1],o.end[1]]));
+ return {center:[(minx+maxx)/2,floor-.006,(minz+maxz)/2],width:Math.max(.36*scale,(maxx-minx)/2+.24*scale),depth:Math.max(.27*scale,(maxz-minz)/2+.22*scale),alpha:clamp(1-Math.max(0,low-floor)/(2*scale),.25,1)}
+}
 class PoseEngine{
-constructor(canvas){this.canvas=canvas;this.gl=canvas.getContext("webgl",{antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:false});if(!this.gl)throw Error("WebGL no disponible");const gl=this.gl;this.mesh=this.sphere();this.meshes={};this.lineBuffer=gl.createBuffer();this.program=this.makeProgram(
-'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uModel; uniform mat4 uVP; uniform mat3 uNormal; varying vec3 vNorm; varying vec3 vWorld; void main(){vec4 w=uModel*vec4(aPos,1.0); vWorld=w.xyz; vNorm=normalize(uNormal*aNormal); gl_Position=uVP*w;}',
-'precision mediump float; varying vec3 vNorm; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uEye; uniform float uAlpha; uniform float uFlat; void main(){vec3 n=normalize(vNorm); vec3 e=normalize(uEye-vWorld); vec3 light=normalize(vec3(-3.0,5.0,5.0)-vWorld*.15); float d=max(dot(n,light),0.0); float fill=max(dot(n,normalize(vec3(4.,2.,-3.))),0.0); float rim=pow(1.0-max(dot(n,e),0.0),2.2); float spec=pow(max(dot(n,normalize(light+e)),0.0),30.0); float bounce=max(dot(n,normalize(vec3(-1.,-2.,1.))),0.0); vec3 c=uColor*(0.43+0.53*d+0.16*fill+0.08*bounce)+vec3(0.085,0.10,0.12)*rim+vec3(0.055)*spec; gl_FragColor=vec4(mix(c,uColor,uFlat),uAlpha);}'
-);this.loc={};["aPos","aNormal"].forEach(n=>this.loc[n]=gl.getAttribLocation(this.program,n));["uModel","uVP","uNormal","uColor","uEye","uAlpha","uFlat"].forEach(n=>this.loc[n]=gl.getUniformLocation(this.program,n));this.cam={yaw:.25,pitch:.10,distance:8.5,target:[0,2.4,0],projection:"persp",fov:45};this.objects=[];this.last=null;gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)}
+constructor(canvas){this.canvas=canvas;this.gl=canvas.getContext("webgl",{antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:false,stencil:true});if(!this.gl)throw Error("WebGL no disponible");const gl=this.gl;this.mesh=this.sphere();this.meshes={};this.lineBuffer=gl.createBuffer();this.program=this.makeProgram(
+'attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uModel; uniform mat4 uVP; uniform mat3 uNormal; uniform mediump float uShadowPass; uniform mediump vec3 uLight; uniform float uFloor; varying mediump vec3 vNorm; varying mediump vec3 vWorld; void main(){vec4 w=uModel*vec4(aPos,1.0); if(uShadowPass>0.5){float h=max(w.y-uFloor,0.0)/max(uLight.y,0.14); w.xz-=uLight.xz*h; w.y=uFloor+0.003;} vWorld=w.xyz; vNorm=normalize(uNormal*aNormal); gl_Position=uVP*w;}',
+'precision mediump float; varying vec3 vNorm; varying vec3 vWorld; uniform vec3 uColor; uniform vec3 uEye; uniform float uAlpha; uniform float uFlat; uniform vec3 uLight; uniform vec3 uTint; uniform vec4 uLighting; uniform vec2 uHighlights; uniform float uLook; uniform float uShadowPass; uniform float uShadowAlpha; void main(){if(uShadowPass>0.5){gl_FragColor=vec4(0.012,0.016,0.022,uShadowAlpha);return;} if(uFlat>0.5){gl_FragColor=vec4(uColor,uAlpha);return;} vec3 n=normalize(vNorm);vec3 e=normalize(uEye-vWorld);vec3 light=normalize(uLight);float nd=max(dot(n,light),0.0);float fill=max(dot(n,normalize(vec3(4.,2.,-3.))),0.0);float rim=pow(1.0-max(dot(n,e),0.0),2.2);float spec=pow(max(dot(n,normalize(light+e)),0.0),30.0);float bounce=max(dot(n,normalize(vec3(-1.,-2.,1.))),0.0);float d=uLook>0.5&&uLook<1.5?(nd<0.24?0.0:nd<0.62?0.48:1.0):nd;vec3 c=uColor*(uLighting.x+uLighting.y*d*uTint+uLighting.z*fill+uLighting.w*bounce)+vec3(1.,1.16,1.40)*uHighlights.x*rim+vec3(uHighlights.y)*spec*uTint;if(uLook>1.5&&uLook<2.5){float edge=1.0-smoothstep(0.08,0.25,abs(dot(n,e)));vec3 paper=mix(vec3(0.96,0.95,0.92),uColor,0.21);c=mix(paper*(0.78+0.22*d),vec3(0.065,0.08,0.09),edge);}else if(uLook>2.5){c=uColor;} gl_FragColor=vec4(clamp(c,0.,1.),uAlpha);}'
+);this.loc={};["aPos","aNormal"].forEach(n=>this.loc[n]=gl.getAttribLocation(this.program,n));["uModel","uVP","uNormal","uColor","uEye","uAlpha","uFlat","uLight","uTint","uLighting","uHighlights","uLook","uShadowPass","uShadowAlpha","uFloor"].forEach(n=>this.loc[n]=gl.getUniformLocation(this.program,n));this.cam={yaw:.25,pitch:.10,distance:8.5,target:[0,2.4,0],projection:"persp",fov:45};this.objects=[];this.last=null;gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);this.hasStencil=!!gl.getContextAttributes()?.stencil}
 makeProgram(v,f){let g=this.gl;let compile=(type,src)=>{let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));return s};let p=g.createProgram();g.attachShader(p,compile(g.VERTEX_SHADER,v));g.attachShader(p,compile(g.FRAGMENT_SHADER,f));g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
 sphere(){let g=this.gl,a=[],ind=[],rows=20,cols=28;for(let i=0;i<=rows;i++){let p=i*Math.PI/rows;for(let j=0;j<=cols;j++){let t=j*2*Math.PI/cols;let x=Math.sin(p)*Math.cos(t),y=Math.cos(p),z=Math.sin(p)*Math.sin(t);a.push(x,y,z,x,y,z)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){let p=i*(cols+1)+j,q=p+cols+1;ind.push(p,q,p+1,q,q+1,p+1)}let vb=g.createBuffer(),ib=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ind),g.STATIC_DRAW);return {vb,ib,count:ind.length}}
 formMesh(profile){if(this.meshes[profile])return this.meshes[profile];let g=this.gl,a=[],ind=[],rows=30,cols=40;for(let i=0;i<=rows;i++){let p=i*Math.PI/rows;for(let j=0;j<=cols;j++){let t=j*2*Math.PI/cols,pt=formPoint(profile,p,t),n;if(i===0)n=[0,1,0];else if(i===rows)n=[0,-1,0];else {let dp=V.sub(formPoint(profile,p+.001,t),formPoint(profile,p-.001,t)),dt=V.sub(formPoint(profile,p,t+.001),formPoint(profile,p,t-.001));n=V.norm(V.cross(dt,dp))}a.push(...pt,...n)}}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){let p=i*(cols+1)+j,q=p+cols+1;ind.push(p,q,p+1,q,q+1,p+1)}let vb=g.createBuffer(),ib=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,vb);g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ind),g.STATIC_DRAW);return this.meshes[profile]={vb,ib,count:ind.length}}
@@ -218,11 +256,34 @@ cameraMatrix(){const c=this.cam,eye=V.add(c.target,[Math.sin(c.yaw)*Math.cos(c.p
 bindMesh(){let g=this.gl,l=this.loc;g.bindBuffer(g.ARRAY_BUFFER,this.mesh.vb);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,this.mesh.ib);g.enableVertexAttribArray(l.aPos);g.enableVertexAttribArray(l.aNormal);g.vertexAttribPointer(l.aPos,3,g.FLOAT,false,24,0);g.vertexAttribPointer(l.aNormal,3,g.FLOAT,false,24,12)}
 ellipsoid(center,axes,size,color,alpha=1,flat=0){const g=this.gl,l=this.loc,[x,y,z]=axes;let [a,b,c]=size.map(n=>Math.max(.006,n));const model=[...V.mul(x,a),0,...V.mul(y,b),0,...V.mul(z,c),0,...center,1],normal=[...V.mul(x,1/a),...V.mul(y,1/b),...V.mul(z,1/c)];g.uniformMatrix4fv(l.uModel,false,new Float32Array(model));g.uniformMatrix3fv(l.uNormal,false,new Float32Array(normal));g.uniform3fv(l.uColor,color);g.uniform1f(l.uAlpha,alpha);g.uniform1f(l.uFlat,flat);g.drawElements(g.TRIANGLES,this.mesh.count,g.UNSIGNED_SHORT,0)}
 line(points, color,alpha=1){let g=this.gl,l=this.loc;g.bindBuffer(g.ARRAY_BUFFER,this.lineBuffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array(points.flat()),g.DYNAMIC_DRAW);g.enableVertexAttribArray(l.aPos);g.vertexAttribPointer(l.aPos,3,g.FLOAT,false,0,0);g.disableVertexAttribArray(l.aNormal);g.vertexAttrib3f(l.aNormal,0,1,0);g.uniformMatrix4fv(l.uModel,false,new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]));g.uniformMatrix3fv(l.uNormal,false,new Float32Array(M.id()));g.uniform3fv(l.uColor,color);g.uniform1f(l.uAlpha,alpha);g.uniform1f(l.uFlat,1);g.drawArrays(g.LINES,0,points.length);this.bindMesh()}
-render(rig,opts={}){this.last={rig,opts};const g=this.gl,l=this.loc;g.viewport(0,0,this.canvas.width,this.canvas.height);let bg=col(opts.bg||"#262c34");g.clearColor(bg[0],bg[1],bg[2],opts.transparent?0:1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.useProgram(this.program);this.cameraMatrix();g.uniformMatrix4fv(l.uVP,false,new Float32Array(this.vp));g.uniform3fv(l.uEye,this.eye);this.bindMesh();let objs=computeRig(rig,opts.neutral===true);this.objects=objs;let floor=groundHeight(rig);if(opts.grid&&!opts.transparent){let axes=[[1,0,0],[0,1,0],[0,0,1]];g.depthMask(false);this.ellipsoid([0,floor-.02,.13],axes,[1.15*(rig.scale||1),.012,.65*(rig.scale||1)],[0.02,0.025,0.03],.26,1);let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}const lum=V.dot(bg,[.2126,.7152,.0722]);this.line(pts,lum>.6?[.35,.37,.38]:[.5,.57,.60],.16);g.depthMask(true)}for(let o of objs)this.drawBone(o,rig,opts)}
+render(rig,opts={}){
+ this.last={rig,opts};const g=this.gl,l=this.loc;g.viewport(0,0,this.canvas.width,this.canvas.height);const bg=col(opts.bg||"#262c34");
+ g.clearColor(opts.transparent?0:bg[0],opts.transparent?0:bg[1],opts.transparent?0:bg[2],opts.transparent?0:1);g.stencilMask(0xff);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT|g.STENCIL_BUFFER_BIT);g.useProgram(this.program);this.cameraMatrix();
+ g.uniformMatrix4fv(l.uVP,false,new Float32Array(this.vp));g.uniform3fv(l.uEye,this.eye);
+ this.lighting=lightingFor(opts,this.cam);const {look,style,direction,tint}=this.lighting;
+ g.uniform3fv(l.uLight,direction);g.uniform3fv(l.uTint,tint);g.uniform4fv(l.uLighting,[style.ambient*look.ambient,style.key*look.intensity,style.fill*look.ambient,style.bounce*look.ambient]);g.uniform2fv(l.uHighlights,[style.rim,style.spec*look.intensity]);g.uniform1f(l.uLook,style.mode);g.uniform1f(l.uShadowPass,0);
+ this.bindMesh();const objs=computeRig(rig,opts.neutral===true);this.objects=objs;const floor=groundHeight(rig);g.uniform1f(l.uFloor,floor);
+ if(opts.grid&&!opts.transparent){
+  g.depthMask(false);let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}const lum=V.dot(bg,[.2126,.7152,.0722]);this.line(pts,lum>.6?[.35,.37,.38]:[.5,.57,.60],.16);g.depthMask(true)
+ }
+ const shadow=shadowKind(opts,this.lighting);
+ if(shadow==="cast"&&this.hasStencil){
+  // Project the same posed mesh to the ground. Stencil limits blending to
+  // one contribution per pixel instead of darkening overlapping limbs.
+  g.depthMask(false);g.enable(g.STENCIL_TEST);g.stencilFunc(g.EQUAL,0,0xff);g.stencilOp(g.KEEP,g.KEEP,g.INCR);g.uniform1f(l.uShadowPass,1);g.uniform1f(l.uShadowAlpha,look.shadowOpacity);
+  const clean={...opts,clean:true};for(const o of objs)this.drawBone(o,rig,clean);
+  g.uniform1f(l.uShadowPass,0);g.disable(g.STENCIL_TEST);g.depthMask(true)
+ }else if(shadow!=="none"){
+  const {center,width,depth,alpha}=contactShadowData(rig,objs,floor),axes=[[1,0,0],[0,1,0],[0,0,1]];
+  // A feathered footprint with concentric low-alpha layers.
+  g.depthMask(false);for(const factor of [1.32,1.10,.90,.70,.48])this.ellipsoid(center,axes,[width*factor,.005,depth*factor],[.012,.016,.022],look.shadowOpacity*alpha*.18,1);g.depthMask(true)
+ }
+ for(const o of objs)this.drawBone(o,rig,opts)
+}
 drawBone(o,rig,opts){
 let b=o.bone,style=opts.style||"smooth",sel=opts.selected===b.id&&!opts.clean,scale=rig.scale||1,body=rig.width||1,thick=rig.muscle||1,len=V.len(V.sub(o.end,o.start)),width=b.width*scale*body*thick,depth=b.depth*scale*thick,axes=basisAlong(o.dir,o.rot);
 if(b.kind==="foot"){let x=M.apply(o.rot,[1,0,0]);x=V.norm(V.sub(x,V.mul(o.dir,V.dot(x,o.dir))));axes=[x,o.dir,V.norm(V.cross(x,o.dir))]}
-let [x,y,z]=axes;const world=[M.apply(o.rot,[1,0,0]),M.apply(o.rot,[0,1,0]),M.apply(o.rot,[0,0,1])],palette=mannequinPalette(rig),color=sel?V.mix(palette.body,[.74,.90,.38],.35):palette.body,detail=sel?V.mix(palette.detail,[.74,.90,.38],.35):palette.detail,joint=sel?V.mix(palette.joint,[.70,.88,.36],.48):palette.joint,connector=sel?V.mix(palette.connector,[.74,.90,.38],.35):palette.connector,jointScale=jointSize(b),radius=jointRadius(b.kind,width,depth,jointScale),place=(t,xx=0,zz=0)=>V.add(V.mix(o.start,o.end,t),V.add(V.mul(x,xx),V.mul(z,zz))),f=(t,sz,profile,xx=0,zz=0,c=color)=>this.form(place(t,xx,zz),axes,sz,c,profile),e=(t,sz,xx=0,zz=0,c=color)=>this.ellipsoid(place(t,xx,zz),axes,sz,c),j=(p,r,c=joint)=>this.ellipsoid(p,world,[r,r,r],c);
+let [x,y,z]=axes;const world=[M.apply(o.rot,[1,0,0]),M.apply(o.rot,[0,1,0]),M.apply(o.rot,[0,0,1])],palette=mannequinPalette(rig),look=this.lighting?.look;if(look?.preset==="silhouette"){const pigment=palette.body;palette.joint=pigment;palette.connector=pigment;palette.detail=pigment}const color=sel?V.mix(palette.body,[.74,.90,.38],.35):palette.body,detail=sel?V.mix(palette.detail,[.74,.90,.38],.35):palette.detail,joint=sel?V.mix(palette.joint,[.70,.88,.36],.48):palette.joint,connector=sel?V.mix(palette.connector,[.74,.90,.38],.35):palette.connector,jointScale=jointSize(b),radius=jointRadius(b.kind,width,depth,jointScale),place=(t,xx=0,zz=0)=>V.add(V.mix(o.start,o.end,t),V.add(V.mul(x,xx),V.mul(z,zz))),f=(t,sz,profile,xx=0,zz=0,c=color)=>this.form(place(t,xx,zz),axes,sz,c,profile),e=(t,sz,xx=0,zz=0,c=color)=>this.ellipsoid(place(t,xx,zz),axes,sz,c),j=(p,r,c=joint)=>this.ellipsoid(p,world,[r,r,r],c);
 if(style==="skeleton"){const c=sel?[.79,.94,.44]:[.91,.88,.79];f(.5,[Math.max(.038,width*.20),len*.51,Math.max(.038,depth*.23)],"generic",0,0,c);j(o.start,Math.max(.045,radius?radius*.64:Math.min(width,depth)*.30),c);j(o.end,Math.max(.04,Math.min(width,depth)*.26),c);if(b.kind==="head")f(.5,[width*.77,len*.49,depth*.78],"head",0,0,c);if(b.kind==="chest")for(let i=0;i<4;i++)e(.17+i*.21,[width*(.58+i*.06),len*.085,depth*.72],0,0,c);return}
 // The animal shells are intentionally simple sculpted volumes and
 // reuse the same joints, shading, color and bone selection as the mannequins.
@@ -356,14 +417,58 @@ zoom(f){const factor=2*Math.tan(Math.PI/8)/this.viewSpan(1);this.cam.distance=cl
    conics. This fallback preserves the full rig, camera, editing and export. */
 class SoftwarePoseEngine{
 constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext("2d",{alpha:true});if(!this.ctx)throw Error("Canvas no disponible");this.cam={yaw:.25,pitch:.10,distance:8.5,target:[0,2.4,0],projection:"persp",fov:45};this.objects=[];this.shapes=[];this.last=null;this.software=true}
-screen(p){let a=transform4(this.vp,[...p,1]);if(a[3]<=0)return null;return [(a[0]/a[3]*.5+.5)*this.canvas.width,(-a[1]/a[3]*.5+.5)*this.canvas.height,a[2]/a[3]]}
+screen(p){if(Number.isFinite(this.shadowPlane))p=projectShadow(p,this.lighting.direction,this.shadowPlane);let a=transform4(this.vp,[...p,1]);if(a[3]<=0)return null;return [(a[0]/a[3]*.5+.5)*this.canvas.width,(-a[1]/a[3]*.5+.5)*this.canvas.height,a[2]/a[3]]}
 ellipsoid(center,axes,size,color,alpha=1,flat=0){let q=this.screen(center);if(!q)return;let v=axes.map((a,i)=>{const pp=this.screen(V.add(center,V.mul(a,size[i]))),nn=this.screen(V.sub(center,V.mul(a,size[i])));return pp&&nn?[(pp[0]-nn[0])*.5,(pp[1]-nn[1])*.5]:[0,0]});let xx=0,xy=0,yy=0;for(let a of v){xx+=a[0]*a[0];xy+=a[0]*a[1];yy+=a[1]*a[1]}const half=(xx+yy)/2,delta=Math.sqrt(Math.max(0,((xx-yy)/2)**2+xy*xy));let rx=Math.sqrt(Math.max(.02,half+delta)),ry=Math.sqrt(Math.max(.02,half-delta));let angle=.5*Math.atan2(2*xy,xx-yy);if(!Number.isFinite(rx+ry+angle)||rx<.1||ry<.1)return;this.shapes.push({q,rx,ry,angle,color,alpha,flat})}
 form(center,axes,size,color,profile){let q=this.screen(center);if(!q)return;let points=[];for(let i=0;i<=14;i++){let t=i*Math.PI/14;for(let j=0;j<24;j++){let p=formPoint(profile,t,j*2*Math.PI/24),world=center;for(let k=0;k<3;k++)world=V.add(world,V.mul(axes[k],p[k]*size[k]));let pp=this.screen(world);if(pp)points.push(pp.slice(0,2))}}if(points.length<4)return;let hull=convexHull(points),x0=Math.min(...hull.map(p=>p[0])),x1=Math.max(...hull.map(p=>p[0])),y0=Math.min(...hull.map(p=>p[1])),y1=Math.max(...hull.map(p=>p[1]));const relief=[];if(profile==="torsoFeminine"){let vis=clamp(V.dot(axes[2],V.norm(V.sub(this.eye,center))),0,1);if(vis>.12){for(let sign of [-1,1]){let p=formPoint(profile,Math.acos(.02),Math.acos(sign*.42)),world=center;for(let k=0;k<3;k++)world=V.add(world,V.mul(axes[k],p[k]*size[k]));let pp=this.screen(world);if(pp)relief.push({x:pp[0],y:pp[1],vis})}}}this.shapes.push({q,hull,bounds:[x0,y0,x1,y1],color,alpha:1,relief})}
-paint(s){let c=this.ctx,[x,y]=s.q;if(s.hull){let [x0,y0,x1,y1]=s.bounds,w=x1-x0,h=y1-y0;const shade=(mul,add=0)=>"rgb("+s.color.map(v=>Math.round(clamp(v*mul+add,0,1)*255)).join(",")+")";c.save();c.beginPath();for(let i=0;i<s.hull.length;i++){let p=s.hull[i];i?c.lineTo(...p):c.moveTo(...p)}c.closePath();c.clip();c.translate(x0+w/2,y0+h/2);c.scale(Math.max(w/2,.01),Math.max(h/2,.01));let g=c.createRadialGradient(-.36,-.38,.03,.06,.10,1.33);g.addColorStop(0,shade(1.13,.035));g.addColorStop(.38,shade(1.05,.018));g.addColorStop(.68,shade(.89));g.addColorStop(.93,shade(.70));g.addColorStop(1,shade(.57));c.fillStyle=g;c.fillRect(-1.1,-1.1,2.2,2.2);
- for(const p of s.relief||[]){let px=(p.x-(x0+w/2))/Math.max(w/2,.01),py=(p.y-(y0+h/2))/Math.max(h/2,.01);c.save();c.translate(px,py);c.scale(.54,.44);let sh=c.createRadialGradient(.05,.46,.05,.05,.33,1.08);sh.addColorStop(0,"rgba(0,0,0,"+(.15*p.vis)+")");sh.addColorStop(1,"rgba(0,0,0,0)");c.fillStyle=sh;c.fillRect(-1.2,-1.2,2.4,2.4);let hi=c.createRadialGradient(-.22,-.28,.02,0,0,1.05);hi.addColorStop(0,"rgba(255,255,255,"+(.19*p.vis)+")");hi.addColorStop(.6,"rgba(255,255,255,"+(.05*p.vis)+")");hi.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=hi;c.fillRect(-1.2,-1.2,2.4,2.4);c.restore()}
- c.restore();return}c.save();c.translate(x,y);c.rotate(s.angle);c.scale(s.rx,s.ry);c.globalAlpha=s.alpha;const css=(mul,add=0)=>"rgb("+s.color.map(v=>Math.round(clamp(v*mul+add,0,1)*255)).join(",")+")";if(s.flat){c.fillStyle=css(1)}else{let a=-.75-s.angle,g=c.createRadialGradient(Math.cos(a)*.32,Math.sin(a)*.32,.08,0,0,1.07);g.addColorStop(0,css(1.11,.055));g.addColorStop(.40,css(1.02,.02));g.addColorStop(.76,css(.82));g.addColorStop(.96,css(.64));g.addColorStop(1,css(.60));c.fillStyle=g}c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();c.restore()}
+paint(s){
+ const c=this.ctx,[x,y]=s.q,{look,style,tint,direction}=this.lighting||lightingFor({},this.cam),mode=style.mode;
+ const right=[Math.cos(this.cam.yaw),0,-Math.sin(this.cam.yaw)],toward=[Math.sin(this.cam.yaw)*Math.cos(this.cam.pitch),Math.sin(this.cam.pitch),Math.cos(this.cam.yaw)*Math.cos(this.cam.pitch)],up=V.norm(V.cross(toward,right));
+ const lx=V.dot(direction,right)*.52,ly=-V.dot(direction,up)*.52;
+ const color=mode===2&&!s.flat?V.mix([.96,.95,.92],s.color,.21):s.color;
+ const rgb=a=>"rgb("+a.map(v=>Math.round(clamp(v,0,1)*255)).join(",")+")";
+ const shade=(v,spec=0)=>rgb(color.map((n,i)=>n*(style.ambient*look.ambient+style.fill*look.ambient*.4+style.bounce*look.ambient*.2+v*style.key*look.intensity*tint[i])+spec*style.spec*look.intensity*tint[i]));
+ const fill=(ctx,angle=0)=>{
+  if(s.flat||mode>=3){ctx.fillStyle=rgb(s.color);return}
+  const dx=lx*Math.cos(angle)+ly*Math.sin(angle),dy=-lx*Math.sin(angle)+ly*Math.cos(angle);
+  const grad=ctx.createRadialGradient(dx,dy,.025,dx*.15,dy*.15,1.42);
+  if(mode===1){grad.addColorStop(0,shade(1));grad.addColorStop(.38,shade(1));grad.addColorStop(.385,shade(.48));grad.addColorStop(.72,shade(.48));grad.addColorStop(.725,shade(0));grad.addColorStop(1,shade(0))}
+  else{grad.addColorStop(0,shade(1,1));grad.addColorStop(.36,shade(.92,.3));grad.addColorStop(.68,shade(.52));grad.addColorStop(.91,shade(.12));grad.addColorStop(1,shade(0))}
+  ctx.fillStyle=grad
+ };
+ c.save();c.globalAlpha=s.alpha;
+ if(s.hull){
+  const [x0,y0,x1,y1]=s.bounds,w=x1-x0,h=y1-y0;
+  c.beginPath();for(let i=0;i<s.hull.length;i++){const p=s.hull[i];i?c.lineTo(...p):c.moveTo(...p)}c.closePath();
+  c.save();c.clip();c.translate(x0+w/2,y0+h/2);c.scale(Math.max(w/2,.01),Math.max(h/2,.01));fill(c);c.fillRect(-1.1,-1.1,2.2,2.2);
+  if(mode===0)for(const p of s.relief||[]){const px=(p.x-(x0+w/2))/Math.max(w/2,.01),py=(p.y-(y0+h/2))/Math.max(h/2,.01);c.save();c.translate(px,py);c.scale(.54,.44);const sh=c.createRadialGradient(.05,.46,.05,.05,.33,1.08);sh.addColorStop(0,"rgba(0,0,0,"+(.15*p.vis)+")");sh.addColorStop(1,"rgba(0,0,0,0)");c.fillStyle=sh;c.fillRect(-1.2,-1.2,2.4,2.4);const hi=c.createRadialGradient(-.22,-.28,.02,0,0,1.05);hi.addColorStop(0,"rgba(255,255,255,"+(.19*p.vis)+")");hi.addColorStop(.6,"rgba(255,255,255,"+(.05*p.vis)+")");hi.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=hi;c.fillRect(-1.2,-1.2,2.4,2.4);c.restore()}
+  c.restore();if(mode===2&&!s.flat){c.strokeStyle="#161b20";c.lineWidth=Math.max(1,this.canvas.width/Math.max(1,this.canvas.clientWidth)*1.25);c.stroke()}
+ }else{
+  c.save();c.translate(x,y);c.rotate(s.angle);c.scale(s.rx,s.ry);fill(c,s.angle);c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();c.restore();
+  if(mode===2&&!s.flat){c.beginPath();c.ellipse(x,y,s.rx,s.ry,s.angle,0,Math.PI*2);c.strokeStyle="#161b20";c.lineWidth=Math.max(1,this.canvas.width/Math.max(1,this.canvas.clientWidth)*1.25);c.stroke()}
+ }c.restore()
+}
 line(points,color,alpha=1){let c=this.ctx;c.save();c.strokeStyle="rgb("+color.map(v=>Math.round(v*255)).join(",")+")";c.globalAlpha=alpha;c.lineWidth=Math.max(1,this.canvas.width/this.canvas.clientWidth);c.beginPath();for(let i=0;i<points.length;i+=2){let a=this.screen(points[i]),b=this.screen(points[i+1]);if(a&&b){c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}}c.stroke();c.restore()}
-render(rig,opts={}){this.last={rig,opts};this.cameraMatrix();const c=this.ctx,w=this.canvas.width,h=this.canvas.height;c.clearRect(0,0,w,h);if(!opts.transparent){c.fillStyle=opts.bg||"#262c34";c.fillRect(0,0,w,h)}let objs=computeRig(rig,opts.neutral===true);this.objects=objs;let floor=groundHeight(rig);this.shapes=[];if(opts.grid&&!opts.transparent){const axes=[[1,0,0],[0,1,0],[0,0,1]],bg=col(opts.bg||"#262c34");this.ellipsoid([0,floor-.02,.13],axes,[1.15*(rig.scale||1),.012,.65*(rig.scale||1)],[.015,.02,.025],.22,1);this.shapes.forEach(s=>this.paint(s));this.shapes=[];let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}this.line(pts,V.dot(bg,[.2126,.7152,.0722])>.6?[.35,.37,.38]:[.5,.57,.60],.19)}for(let o of objs)this.drawBone(o,rig,opts);this.shapes.sort((a,b)=>b.q[2]-a.q[2]);this.shapes.forEach(s=>this.paint(s));this.shapes=[]}
+render(rig,opts={}){
+ this.last={rig,opts};this.cameraMatrix();this.lighting=lightingFor(opts,this.cam);this.shadowPlane=null;
+ const c=this.ctx,w=this.canvas.width,h=this.canvas.height;c.clearRect(0,0,w,h);if(!opts.transparent){c.fillStyle=opts.bg||"#262c34";c.fillRect(0,0,w,h)}
+ const objs=computeRig(rig,opts.neutral===true);this.objects=objs;const floor=groundHeight(rig);this.shapes=[];
+ if(opts.grid&&!opts.transparent){const bg=col(opts.bg||"#262c34");let pts=[];for(let j=-10;j<=10;j++){let n=j*.5;pts.push([n,floor,-5],[n,floor,5],[-5,floor,n],[5,floor,n])}this.line(pts,V.dot(bg,[.2126,.7152,.0722])>.6?[.35,.37,.38]:[.5,.57,.60],.19)}
+ const kind=shadowKind(opts,this.lighting),opacity=this.lighting.look.shadowOpacity;
+ if(kind==="cast"){
+  this.shadowPlane=floor;for(const o of objs)this.drawBone(o,rig,{...opts,clean:true});this.shadowPlane=null;
+  c.save();c.beginPath();
+  for(const s of this.shapes){
+   if(s.hull){for(let i=0;i<s.hull.length;i++){const p=s.hull[i];i?c.lineTo(...p):c.moveTo(...p)}c.closePath()}
+   else {const [x,y]=s.q;c.moveTo(x+Math.cos(s.angle)*s.rx,y+Math.sin(s.angle)*s.rx);c.ellipse(x,y,s.rx,s.ry,s.angle,0,Math.PI*2);c.closePath()}
+  }
+  c.fillStyle="#040609";c.globalAlpha=opacity;c.fill();c.restore();this.shapes=[]
+ }else if(kind==="contact"){
+  const {center,width,depth,alpha}=contactShadowData(rig,objs,floor),axes=[[1,0,0],[0,1,0],[0,0,1]];
+  for(const factor of [1.32,1.10,.90,.70,.48])this.ellipsoid(center,axes,[width*factor,.005,depth*factor],[.012,.016,.022],opacity*alpha*.18,1);
+  this.shapes.forEach(s=>this.paint(s));this.shapes=[]
+ }
+ for(const o of objs)this.drawBone(o,rig,opts);this.shapes.sort((a,b)=>b.q[2]-a.q[2]);this.shapes.forEach(s=>this.paint(s));this.shapes=[]
+}
 }
 Object.setPrototypeOf(SoftwarePoseEngine.prototype,PoseEngine.prototype);
 
